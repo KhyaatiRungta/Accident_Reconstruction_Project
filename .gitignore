@@ -1,0 +1,28 @@
+# Whole-project safety net (accident_reconstruction/.gitignore has the detailed rules).
+# Private footage, derived frames and bundles stay local: CADP is research-only, no redistribution.
+accident_reconstruction/data/raw/
+accident_reconstruction/outputs/
+*.mp4
+*.webm
+*.avi
+*.mov
+*.mkv
+*.zip
+# model weights
+*.pt
+*.onnx
+*.safetensors
+# environments, caches, secrets
+.venv/
+venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+*.key
+# editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

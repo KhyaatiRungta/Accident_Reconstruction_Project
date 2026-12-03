@@ -1,0 +1,18 @@
+clip_id: cadp_000264
+status: draft
+drafted_by: assistant
+incident_type: single_vehicle
+interval:
+- 1.0
+- 1.9
+confidence: medium
+participants:
+- - P2
+  - P3
+  - B1
+  - B2
+  - P4
+event_order:
+- motorcycle with two riders leans into the bend
+- falls (~1.0-1.9 s)
+- riders and motorcycle on the road

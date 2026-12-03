@@ -1,0 +1,195 @@
+# Accident Reconstruction — single source of truth for pipeline parameters.
+# A copy of this file is saved into every run directory (see run_record.json).
+# Field names are validated by accrecon.config.PipelineConfig — do not rename ad hoc.
+
+project:
+  name: "Evidence-Grounded Incident Reconstruction"
+  config_version: "0.1.0"
+  output_dir: "outputs"            # relative to repo root
+  raw_data_dir: "data/raw"         # access-controlled; never committed
+  manifest_path: "data/manifest.csv"
+
+preprocessing:
+  # CV stages run at native FPS (decision log: 2–5 FPS breaks tracking).
+  cv_fps: native                   # "native" or a number (>= 10 recommended)
+  resize:
+    enabled: false                 # keep native resolution by default
+    max_side: 1280                 # used only when enabled; aspect ratio preserved
+  timestamps_source: container     # "container" (CAP_PROP_POS_MSEC) or "index" (frame/fps)
+  vlm_keyframes:
+    every_n_seconds: 0.5           # sparse keyframes for Qwen outside the candidate window
+    window_native_fps: true        # candidate window is sent at native FPS (short)
+  enhancement: none                # super resolution OFF; allowed: none | detector_input_only
+
+  write_cv_frames: false           # CV stages decode the ORIGINAL video via frame_index.csv
+                                   # (avoids duplicating every frame as JPG); VLM keyframes are written
+
+models:
+  weights_dir: "~/venvs/weights"   # outside OneDrive; "~" expands to the user's home
+
+privacy:
+  order: mask_for_display_and_vlm  # detect/track on originals; mask outputs shown or sent to VLM
+  primary:                         # face + licence-plate detector (AGPL-3.0, pickle vetted 2026-11-30)
+    weights: yolo26m_face_lp.pt
+    imgsz: [960, 1600]             # run at each size, union of boxes; 1600 added after the Phase 1
+                                   # audit found small/far plates missed at 960 (11/14 recovered)
+    conf: {face: 0.15, license-plate: 0.15}   # conservative: low thresholds, more masking
+  fallback_face:                   # catches larger/closer faces the primary misses
+    enabled: true
+    weights: face_detection_yunet_2023mar.onnx
+    score_threshold: 0.6
+  head_fallback:                   # blur the head region of EVERY detected person (covers tiny/turned faces)
+    enabled: true
+    person_weights: yolo11n.pt
+    imgsz: 960
+    person_conf: 0.20
+    head_height_frac: 0.22         # top 22% of the person box
+    head_width_frac: 0.70
+  plate_fallback: none             # plate-only localizer not added; primary plate recall judged in review
+  temporal_hold_frames: 2          # each mask also applied +/-2 frames (covers detector flicker)
+  box_expand_ratio: 0.20
+  method: gaussian                 # gaussian | pixelate
+  blur_kernel: 51
+  pixelate_blocks: 12
+  mask_video_codec: libx264        # browser-playable
+  plate_propagation:               # Phase 2: a plate seen on a tracked vehicle is masked on all its frames
+    enabled: true
+    min_vehicle_width_px: 40
+
+detection:
+  model: yolo11s.pt                # Phase 2 test: n missed an overturning car that s finds; m ~= s at 2.4x cost
+  imgsz: 1280                      # MAX; per clip min(1280, max(640, native long side)) - no upscaling past native
+  device: cpu
+  tracker_conf_floor: 0.10         # boxes >= this go to the tracker (ByteTrack low-score association)
+  classes: [person, bicycle, car, motorcycle, bus, truck]
+  class_conf:                      # per-class thresholds
+    person: 0.25
+    bicycle: 0.30
+    car: 0.35
+    motorcycle: 0.30
+    bus: 0.35
+    truck: 0.35
+  sahi:
+    enabled: false
+    slice_size: 640
+    overlap: 0.2
+
+tracking:
+  tracker: bytetrack.yaml          # primary tracker for fixed cameras (outputs written)
+  tracker_moving_camera: botsort.yaml   # clips with fixed_camera=False in clip_vetting.csv
+  compare_trackers: [bytetrack.yaml, botsort.yaml]   # same detections, quality stats only
+  short_track_seconds: 0.5
+  smooth_window_frames: 5
+  id_prefixes:
+    vehicle: V                     # car, bus, truck
+    pedestrian: P                  # person
+    two_wheeler: B                 # bicycle, motorcycle
+    object: O                      # static objects
+  tracklet_merge:
+    enabled: true
+    max_gap_seconds: 0.6
+    max_center_dist_box_heights: 1.5
+    max_speed_box_heights_per_s: 4.0   # clamp on the extrapolated velocity
+    max_box_height_ratio: 1.6          # joined tracklets must be of similar size
+  link_suggestions:                # breaks merging refuses (rollover, fall, class change): reviewer confirms
+    max_gap_seconds: 1.0
+    max_overlap_seconds: 0.7
+    max_center_dist_box_heights: 1.5
+    min_frames: 3
+
+incident:
+  # Phase 3 (src/accrecon/candidates.py). Image space only: speeds in box-heights/s, never m or km/h.
+  # Thresholds were tuned on the 12 development clips (docs/PHASE_3_REPORT.md): not validated on held-out data.
+  types: [vehicle_vehicle, vehicle_vru, vehicle_object, single_vehicle, no_incident]
+  build_order: [vehicle_vehicle, vehicle_vru, vehicle_object, single_vehicle]
+  kinematics:
+    smooth_frames: 5                 # centred moving average of the box centre
+    speed_span_seconds: 0.2          # central-difference span for velocity
+    window_seconds: 0.5              # before / after windows for every state-change test
+    min_moving_speed_hps: 0.6        # "moving" = at least 0.6 box heights per second
+    stop_speed_hps: 0.3              # "stopped / down" afterwards
+    post_start_seconds: 0.4          # stays_down looks at t+0.4 .. t+2.0 s
+    post_end_seconds: 2.0
+    post_min_seconds: 0.6
+    min_track_frames: 5
+    min_box_height_px: 12            # smaller boxes: no state signals (jitter)
+    edge_margin_px: 3                # boxes within max(3 px, 1.5% of frame) of the border are truncated
+    edge_margin_frac: 0.015
+    min_person_height_frac: 0.06     # person / rider pivots smaller than 6% of frame height are ignored
+    min_closing_speed_hps: 0.3       # contact only if the two close in on each other
+    closing_lookback_seconds: 0.3
+  candidate:
+    pad_seconds: 0.3                 # window = evidence span +/- pad, at most max_window_seconds
+    max_window_seconds: 2.5
+    max_candidates: 5                # review windows kept per clip (ranked); evaluation reports top-1 and any-rank
+    max_link_score: 1.5              # automatic link suggestions used to follow a road user across breaks
+    max_link_size_ratio: 3.0         # a continuation whose box height jumps > 3x is implausible (truck -> far car)
+  rules:
+    vehicle_vehicle:
+      min_iou: 0.05
+      decel_ratio: 0.5               # abrupt_deceleration: median speed after <= 0.5 x before
+      direction_change_deg: 30
+      max_ground_offset_box_heights: 0.35   # box bottoms this far apart = different depth = occlusion
+      min_evidence: 3                # contact + own change + partner reaction required
+      min_partner_age_seconds: 0.5   # a box appearing next to a vehicle < 0.5 s before 'contact' is a fragment
+    vehicle_vru:
+      proximity_box_heights: 0.5     # gap counted as touching
+      aspect_flip_ratio: 1.3         # person / rider box at least 1.3x wider (relative) afterwards
+      max_behind_box_heights: 0.25   # person's feet clearly behind the vehicle's bottom edge = occlusion
+      max_in_front_person_heights: 0.5
+      motion_signals: [abrupt_deceleration]
+      min_break_size_ratio: 1.3      # re-detected as another class AND size (lying down)
+      require_post_event_state_change: true
+      min_own_evidence: 2            # of {abrupt stop, widening / re-detection, stays down after moving}
+      min_vru_vote_share: 0.3        # a 'car' track with >= 30% person / two-wheeler votes is a rider or bike
+                                     # (lying or merged with its rider); overlapping / handover rider tracks = one
+    vehicle_object:
+      stop_speed_box_heights_per_s: 0.1
+    single_vehicle:
+      aspect_change_ratio: 1.4
+      min_own_evidence: 3            # motion + shape (not occluded by another vehicle) + stays down
+      default_status: uncertain
+  vanish_probe:                      # targeted re-detection where a person / rider track ends touching a vehicle
+    enabled: true                    # (COCO detectors often lose people lying on the road)
+    seconds: 1.5                     # look at the next 1.5 s, every 3rd frame, crop around the spot
+    frame_step: 3
+    conf: 0.05                       # low threshold: only used inside the crop, and only 'lying' hits count
+    imgsz: 640
+    max_probes: 15
+    min_lying_aspect: 0.8            # re-found box must be wide (w/h >= 0.8 and >= 1.3x the walking box)
+    min_lying_hits: 3                # in >= 3 frames and >= 25% of probed frames
+    min_lying_frac: 0.25
+    max_spread_widths: 0.5           # 'remains_down': lying hits within half a box width of each other
+  open_vocab:
+    enabled: true                    # YOLO-World on 3 frames of each vehicle candidate window only
+    min_conf: 0.3                    # on small CCTV frames it returns whole-frame "barrier" boxes at 0.05-0.15
+    max_area_frac: 0.25              # an object box larger than this share of the frame is not an object
+    model: yolov8s-worldv2.pt
+    prompts: [barrier, pole, wall, tree, fence, guardrail]
+    candidate_window_only: true
+
+vlm:
+  model_repo: Qwen/Qwen3-VL-4B-Instruct
+  revision: null                   # null = latest; the commit hash actually used is recorded in reconstruction.json
+  dtype: float16                   # T4: fp16 or 4-bit; no bf16
+  load_in_4bit: false              # set true if fp16 runs out of GPU memory
+  max_frames: 16                   # images per request, crops included
+  crops: 4                         # participant crops at key signal moments (of max_frames)
+  image_long_side: 896             # full frames are resized to this (limits visual tokens on a T4)
+  crop_side: 448
+  max_new_tokens: 1536
+  temperature: 0.0                 # greedy decoding
+  prompt_version: "v1"             # informational; the version in src/accrecon/vlm_prompts.py is what is recorded
+  json_repair_retries: 1
+  backend: colab                   # colab (qwen) | mock
+
+verification:
+  confidence_labels: [Strong, Moderate, Weak, Insufficient]
+  statuses: [supported, partially_supported, unsupported, insufficient_evidence, requires_manual_review]
+  consistency_gate:
+    enabled: false                 # optional (demoted in review)
+    n_samples: 3
+
+report:
+  formats: [json, pdf]
+  include_disclaimer: true

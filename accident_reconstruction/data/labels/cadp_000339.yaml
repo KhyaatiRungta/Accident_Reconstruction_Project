@@ -1,0 +1,20 @@
+clip_id: cadp_000339
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+interval:
+- 1.8
+- 2.4
+confidence: medium
+participants:
+- - V11
+  - V12
+  - V14
+- - P3
+  - P20
+  - P22
+  - B1
+event_order:
+- pedestrian P3 walks into the road
+- yellow minibus strikes the pedestrian (~1.8-2.1 s)
+- pedestrian on the road (~2.4 s onward)

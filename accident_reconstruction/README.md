@@ -1,0 +1,63 @@
+# Evidence-Grounded Incident Reconstruction (research prototype)
+
+Takes fixed-camera road-incident video plus metadata and produces a structured, auditable report.
+Observations, interpretations and uncertainty are kept separate. This is **not** a legal-fault system.
+Full design: `../PROJECT_CONTEXT.md`. Licences: `docs/LICENSES.md`.
+
+## Status
+| Phase | Content | State |
+|---|---|---|
+| 0 | Setup, config, schemas, manifest, environment, clip preview | done |
+| 1 | Frames + privacy masking (`docs/PHASE_1_REPORT.md`) | done |
+| 2 | Detection + tracking + trajectories (`docs/PHASE_2_REPORT.md`) | done (participant IDs confirmed) |
+| 3 | Incident candidates (`docs/PHASE_3_REPORT.md`) | done, audited; label corrections + privacy fixes applied; 2 open decisions (`data/labels/LABEL_REVIEW.md`) |
+| 4 | VLM reconstruction (`docs/PHASE_4_REPORT.md`) | built + mock-tested; **awaiting the Colab run** (`notebooks/phase4_qwen_colab.ipynb`) |
+| 5–7 | Verification → report/UI → evaluation | not started |
+
+## Setup (Windows, CPU)
+The virtual environment lives **outside OneDrive** so it is not synced: `C:\Users\khyaa\venvs\accrecon` (Python 3.12).
+```powershell
+py -3.12 -m venv C:\Users\khyaa\venvs\accrecon
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pip install -r requirements.txt
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pip install -e .
+```
+
+## Everyday commands (run from this folder)
+```powershell
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pytest -q
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\env_check.py
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase1.py --all      # frame index + privacy masking
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\audit_masks.py --no-tta  # residual audit -> outputs\phase1_index.html
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase2.py --all      # detection + tracking -> outputs\phase2_index.html
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\check_phase2.py          # 17 consistency checks per clip
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase2.py --all --links-only   # recompute ID-chain suggestions (keeps confirmed participant_ids.yaml)
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase3.py --all      # incident candidates -> collision_analysis.json
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\check_phase3.py          # 15 consistency checks per clip
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\eval_phase3.py           # score vs data\labels -> outputs\phase3_index.html (--with-proposed, --ca-dir)
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\fix_privacy.py --all     # lying-person + oversized-mask privacy fixes (after Phase 3), re-renders changed clips
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py build --all              # evidence packages + phase4\preview.html
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py run --all --backend mock # smoke test (not a model result)
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py bundle                   # outputs\phase4_bundle.zip for Colab
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py import phase4_results.zip # bring Colab results back
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\make_sample_clip.py
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\manifest_tool.py add data\raw\clip.mp4 --clip-id clip_001 --source CADP --licence "research only" --incident-type vehicle_vehicle
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\preview_clip.py data\raw\clip.mp4 --clip-id clip_001
+```
+
+## Layout
+```
+configs/config.yaml        all parameters (copied into each run folder)
+src/accrecon/              reusable code: schemas, config, video_io, manifest, preview, run_record, synthetic
+scripts/                   command-line entry points
+tests/                     pytest suite (uses a generated synthetic clip, no real footage)
+data/raw/                  private footage (git-ignored)    data/manifest.csv   data/labels/
+outputs/<clip_id>/         per-clip artifacts (git-ignored)
+docs/                      licence register, phase reports
+```
+
+## Decisions built in
+* CV runs at native FPS; sparse keyframes only for the VLM (`cv_fps` below 10 is rejected by the config validator).
+* Super resolution is off (`enhancement: none`).
+* Detection and tracking run on originals; masking is applied to anything displayed or sent to the VLM.
+* Output file is `contributing_factors.json` (not `root_cause.json`).
+* The `src/` code is a package (`src/accrecon/`) rather than loose files, so notebooks, scripts and Streamlit import the same functions.

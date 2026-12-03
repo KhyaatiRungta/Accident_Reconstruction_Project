@@ -1,0 +1,7 @@
+# APPLIED 2026-12-02 after the user approved all proposals (see each label's 'revision' field).
+# Kept for the record; eval_phase3.py --with-proposed now equals the default view.
+cadp_000198: {interval: [1.1, 1.6], reason: "contact starts ~1.10-1.17 s (motorcycle pressed against the sedan)"}
+cadp_000237: {interval: [1.2, 1.8], reason: "median strike ~1.5-1.7 s; also add light pole ~2.7-2.8 s to event order; second-party question open"}
+cadp_0IPAgFHyRVI: {interval: [1.8, 2.5], reason: "collision at ~1.76-1.89 s"}
+lapd_NR24259dc: {interval: [4.3, 5.5], reason: "impact not visible: freeze 4.37-5.34 s starts with the pedestrian at the car front; down at 5.41 s"}
+cadp_000351: {interval: [5.0, 5.9], confidence: medium, reason: "pickup strikes the pink-shirted rider at ~5.00-5.12 s; rider down by 5.6 s"}

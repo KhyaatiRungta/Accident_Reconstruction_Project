@@ -1,0 +1,22 @@
+clip_id: cadp_000198
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+interval:
+- 1.1
+- 1.6
+confidence: high
+participants:
+- - P3
+  - V11
+  - V13
+- - V9
+event_order:
+- dark sedan V9 and the motorcyclist P3 travel side by side; motorcycle visible beside the sedan from ~1.03 s
+- 'contact: motorcycle pressed against the sedan''s right side (~1.10-1.6 s)'
+- rider and motorcycle on the road from ~2.2 s (V11/V13)
+revision: '2026-12-02: corrections from LABEL_REVIEW.md approved by the user (''Apply all proposals'')'
+previous:
+  interval:
+  - 1.3
+  - 1.6

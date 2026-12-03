@@ -1,0 +1,22 @@
+clip_id: lapd_NR24259dc
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+interval:
+- 4.3
+- 5.5
+confidence: medium
+participants:
+- - P1
+  - P2
+- - V13
+event_order:
+- pedestrian P1 crosses in front of the slowly moving sedan V13
+- 'footage freezes 4.37-5.34 s with P1 at the sedan''s front: the impact itself is NOT visible'
+- pedestrian on the road when the footage resumes (5.41 s); the sedan leaves later
+note: impact not visible (freeze / edit 4.37-5.34 s); interval = last frame before contact to first frame down
+revision: '2026-12-02: corrections from LABEL_REVIEW.md approved by the user (''Apply all proposals'')'
+previous:
+  interval:
+  - 5.3
+  - 6.0

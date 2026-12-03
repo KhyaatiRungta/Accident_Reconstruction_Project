@@ -1,0 +1,25 @@
+clip_id: cadp_000237
+status: draft
+drafted_by: assistant
+incident_type: vehicle_object
+interval:
+- 1.2
+- 1.8
+confidence: high
+participants:
+- - V11
+  - V31
+- - V16
+  - V33
+event_order:
+- box truck V11 swerves across lanes (~1.07 s) and is sideways by ~1.23-1.37 s
+- strikes the concrete median (~1.5-1.7 s; dust from 1.70 s)
+- slides along the median in dust (~1.7-2.7 s; untracked 2.0-2.6 s)
+- bends a light pole (~2.67-2.83 s) and tips over (by ~3.3 s)
+open_question: 'possible second party: a silver car (V16/V33) is at the truck''s front by the median at ~1.87-2.03 s and drives
+  on slowly; contact not confirmable at 480x360. Awaiting the user''s decision; incident_type kept as vehicle_object.'
+revision: '2026-12-02: corrections from LABEL_REVIEW.md approved by the user (''Apply all proposals'')'
+previous:
+  interval:
+  - 1.2
+  - 1.6

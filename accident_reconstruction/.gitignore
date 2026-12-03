@@ -1,0 +1,17 @@
+# private / large data — never commit
+data/raw/
+outputs/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.pt
+*.onnx
+*.safetensors
+# keep the synthetic test fixture small and regenerable instead of committing it
+tests/fixtures/*.mp4
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/

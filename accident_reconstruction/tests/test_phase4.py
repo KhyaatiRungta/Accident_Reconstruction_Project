@@ -1,0 +1,201 @@
+"""Phase 4 tests: evidence package, prompts, JSON extraction, grounding/content validation, repair loop, runner.
+All with the mock backend or hand-written answers: they test the SOFTWARE, not the VLM's quality."""
+import json
+
+import pytest
+
+from accrecon.config import load_config
+from accrecon.schemas import ReconstructionSet
+from accrecon.vlm_output import extract_json, forbidden_hits, parse_classification, parse_timeline
+from accrecon.vlm_prompts import classify_prompt, timeline_prompt
+
+
+def _pkg(frozen=()):
+    return {"clip_id": "c1", "candidate_rank": 1, "rule_incident_type": "vehicle_vru", "rule_status": "candidate",
+            "candidate_interval": [1.0, 2.0], "window": [0.8, 2.4],
+            "context": {"fps": 25, "frame_size": [1000, 500], "clip_seconds": 4.0, "moving_camera": False,
+                        "frozen_spans_s": list(frozen), "cv_note": "CV outputs may be wrong."},
+            "participants": [{"id": "P3", "role": "pedestrian", "class": "person", "trajectory": "moving"},
+                             {"id": "V9", "role": "vehicle", "class": "car", "trajectory": "moving then stopped"}],
+            "objects": [], "visible_track_ids": ["P3", "V9", "V2"],
+            "signals": [{"name": "contact", "meaning": "boxes touch", "timestamp_seconds": 1.4, "track_ids": ["P3", "V9"],
+                         "value": 1.0}],
+            "images": [{"index": i + 1, "file": f"img_{i + 1:02d}.jpg", "kind": "frame", "frame_id": f,
+                        "timestamp_seconds": f / 25, "image_size": [500, 250], "scale": 0.5,
+                        "track_boxes": {"V9": [100, 100, 300, 200], "P3": [320, 80, 360, 200]}}
+                       for i, f in enumerate([20, 30, 35, 40, 50, 60])]}
+
+
+def _timeline(**kw):
+    ev = {"order": 1, "time_range": [1.2, 1.4], "track_ids": ["V9", "P3"], "action": "V9 appears to reach P3",
+          "evidence_frame_ids": [35], "kind": "observation", "confidence": "Moderate", "uncertainty_note": None}
+    ev.update(kw)
+    return json.dumps({"time_range": [0.8, 2.4], "events": [ev], "uncertainty_notes": []})
+
+
+def test_extract_json_handles_fences_prose_and_braces_in_strings():
+    assert extract_json('Sure!\n```json\n{"a": {"b": "x}y"}}\n```\nDone.') == {"a": {"b": "x}y"}}
+    with pytest.raises(ValueError):
+        extract_json("no json here")
+    with pytest.raises(ValueError):
+        extract_json('{"a": 1')
+
+
+def test_forbidden_content_is_caught_and_benign_wording_is_not():
+    assert "speed_in_units" in forbidden_hits("the car travels at 80 km/h")
+    assert "distance_in_metres" in forbidden_hits("stops 5 m later")
+    assert "fault" in forbidden_hits("the driver is at fault")
+    assert "injury" in forbidden_hits("the pedestrian is injured")
+    assert "attention" in forbidden_hits("the driver was distracted")
+    assert "intent" in forbidden_hits("he deliberately turned")
+    for ok in ("frame 165 at t=5.41s shows P1 lying on the road", "V13 appears to move left-to-right",
+               "IMG 3 | frame 35", "the person seems to fall and remains down"):
+        assert forbidden_hits(ok) == [], ok
+
+
+def test_grounded_timeline_passes():
+    out, errors, warnings = parse_timeline(_timeline(), _pkg())
+    assert out is not None and errors == [] and warnings == []
+
+
+@pytest.mark.parametrize("kw,needle", [
+    ({"track_ids": ["V999"]}, "unknown track id"),
+    ({"evidence_frame_ids": [36]}, "not provided"),
+    ({"time_range": [3.5, 3.9]}, "outside the window"),
+    ({"action": "V9 hits P3 at 50 km/h"}, "forbidden content (speed_in_units)"),
+    ({"uncertainty_note": "P3 is probably injured"}, "forbidden content (injury)"),
+])
+def test_grounding_errors(kw, needle):
+    _, errors, _ = parse_timeline(_timeline(**kw), _pkg())
+    assert any(needle in e for e in errors), errors
+
+
+def test_grounding_warnings():
+    _, e, w = parse_timeline(_timeline(action="V9 stops because P3 is in front"), _pkg())
+    assert not e and any("causal wording" in x for x in w)
+    _, e, w = parse_timeline(_timeline(evidence_frame_ids=[60]), _pkg())       # cited frame outside its time range
+    assert any("none of the cited frames" in x for x in w)
+
+
+def test_cited_boxes_are_cross_checked_against_tracks():
+    pkg = _pkg()
+    good = json.loads(_timeline())
+    # V9 track box (100,100,300,200) in an image scaled 0.5 to 500x250 -> 0-1000 coords (100,200,300,400)
+    good["boxes"] = [{"track_id": "V9", "frame_id": 35, "bbox_2d": [100, 200, 300, 400]}]
+    _, _, w = parse_timeline(json.dumps(good), pkg)
+    assert not any("box" in x for x in w)
+    good["boxes"] = [{"track_id": "V9", "frame_id": 35, "bbox_2d": [700, 700, 900, 900]}]
+    _, _, w = parse_timeline(json.dumps(good), pkg)
+    assert any("does not match the track box" in x for x in w)
+
+
+def test_classification_validation():
+    out, e, _ = parse_classification('{"incident_type": "vehicle_vru", "confidence": "Weak", "evidence_frame_ids": [35], '
+                                     '"reason": "appears to touch"}', _pkg())
+    assert out.incident_type == "vehicle_vru" and not e
+    out, e, _ = parse_classification('{"incident_type": "crash", "confidence": "Weak"}', _pkg())
+    assert out is None and e
+
+
+def test_prompts_carry_ids_frames_rules_and_freeze_warning():
+    p = classify_prompt(_pkg(frozen=[(1.1, 1.5)]))
+    for s in ("V9", "P3", "frame 35", "no_incident", "unclear", "legal fault", "freezes"):
+        assert s in p, s
+    assert "boxes" in timeline_prompt(_pkg(), "vehicle_vru")
+
+
+class _Scripted:
+    """Backend that answers from a list (per task), to test the repair loop."""
+    name, model_repo, model_revision = "scripted", "scripted", None
+
+    def __init__(self, answers):
+        self.answers, self.prompts = answers, []
+
+    def generate(self, images, prompt, pkg, task):
+        self.prompts.append((task, prompt))
+        return self.answers[task].pop(0)
+
+
+def _write_pkg(tmp_path, pkg):
+    d = tmp_path / "clip" / "phase4" / "packages" / "rank1"
+    d.mkdir(parents=True)
+    (d / "package.json").write_text(json.dumps(pkg))
+    return d
+
+
+CLS = '{"incident_type": "vehicle_vru", "confidence": "Moderate", "evidence_frame_ids": [35], "reason": "seems to touch"}'
+
+
+def test_repair_loop_fixes_an_ungrounded_answer(tmp_path):
+    from accrecon.phase4 import reconstruct_package
+    d = _write_pkg(tmp_path, _pkg())
+    b = _Scripted({"classify": [CLS], "timeline": [_timeline(track_ids=["V999"])], "repair1_timeline": [_timeline()]})
+    rec, rep = reconstruct_package(d, load_config(), b, log=lambda m: None)
+    assert len(rec.events) == 1 and rec.validation_issues == [] and rep["calls"] == 3
+    assert any("unknown track id" in p for t, p in b.prompts if t == "repair1_timeline")   # errors fed back
+
+
+def test_unrepaired_bad_event_is_dropped_and_flagged(tmp_path):
+    from accrecon.phase4 import reconstruct_package
+    pkg = _pkg()
+    d = _write_pkg(tmp_path, pkg)
+    two = json.loads(_timeline())
+    two["events"].append({**two["events"][0], "order": 2, "action": "the driver was distracted"})
+    bad = json.dumps(two)
+    b = _Scripted({"classify": [CLS], "timeline": [bad], "repair1_timeline": [bad]})
+    rec, rep = reconstruct_package(d, load_config(), b, log=lambda m: None)
+    assert [e.order for e in rec.events] == [1] and rep["events_dropped"] == 1
+    assert rec.requires_manual_review and any("attention" in i for i in rec.validation_issues)
+
+
+def test_type_disagreement_is_flagged(tmp_path):
+    from accrecon.phase4 import reconstruct_package
+    d = _write_pkg(tmp_path, _pkg())
+    cls = CLS.replace("vehicle_vru", "no_incident")
+    b = _Scripted({"classify": [cls], "timeline": [_timeline()]})
+    rec, _ = reconstruct_package(d, load_config(), b, log=lambda m: None)
+    assert rec.vlm_incident_type.value == "no_incident" and rec.type_disagreement_flag and rec.requires_manual_review
+    assert any("no_incident" in p for t, p in b.prompts if t == "timeline")          # type-specific step 2
+
+
+def test_qwen_content_puts_images_before_text():
+    from accrecon.vlm_backends import build_content
+    c = build_content(["a.jpg", "b.jpg"], "prompt")
+    assert [x["type"] for x in c] == ["image", "image", "text"] and c[-1]["text"] == "prompt"
+
+
+def test_build_and_run_phase4_end_to_end_on_synthetic(sample_clip, tmp_path):
+    """Phase 1-2 on the synthetic clip, a hand-made Phase 3 candidate, then package + mock run."""
+    import cv2
+    from accrecon.phase1 import run_phase1
+    from accrecon.phase2 import run_phase2
+    from accrecon.phase4 import build_phase4, run_phase4
+    from accrecon.schemas import (CollisionAnalysis, IncidentCandidate, IncidentType, Participant, ParticipantRole,
+                                  Signal)
+    from accrecon.tracking import read_tracks
+    from accrecon.vlm_backends import MockBackend
+    from test_tracking import ColourYOLO, NoDetector
+    cfg = load_config()
+    run_phase1(sample_clip, "synthetic_001", cfg, tmp_path, detectors=[NoDetector()], log=lambda m: None)
+    run_phase2(sample_clip, "synthetic_001", cfg, tmp_path, model=ColourYOLO(), log=lambda m: None)
+    out = tmp_path / "synthetic_001"
+    ids = sorted({r.track_id for r in read_tracks(out / "tracks.json")})[:2]
+    (out / "phase3").mkdir(exist_ok=True)
+    (out / "phase3" / "summary.json").write_text(json.dumps({"moving_camera": False, "frozen_spans_s": []}))
+    cand = IncidentCandidate(incident_type=IncidentType.vehicle_vehicle, interval=(2.6, 3.4),
+                             participants=[Participant(id=i, role=ParticipantRole.vehicle) for i in ids],
+                             signals=[Signal(name="contact", timestamp_seconds=3.0, track_ids=ids)],
+                             selected_frames=list(range(50, 100, 3)), score=3.5, rank=1)
+    (out / "collision_analysis.json").write_text(CollisionAnalysis(clip_id="synthetic_001", candidates=[cand]).model_dump_json())
+    dirs = build_phase4(out, cfg)
+    pkg = json.loads((dirs[0] / "package.json").read_text())
+    assert 0 < len(pkg["images"]) <= cfg.vlm["max_frames"]
+    assert all((dirs[0] / im["file"]).exists() for im in pkg["images"])
+    assert set(ids) <= set(pkg["visible_track_ids"]) and (out / "phase4" / "preview.html").exists()
+    im0 = cv2.imread(str(dirs[0] / pkg["images"][0]["file"]))
+    assert max(im0.shape[:2]) <= cfg.vlm["image_long_side"]
+    rs = run_phase4(out, cfg, MockBackend(), log=lambda m: None)
+    again = ReconstructionSet.model_validate_json((out / "reconstruction.json").read_text())
+    assert again.reconstructions[0].backend == "mock" and rs.reconstructions[0].events
+    for f in ("validation.json", "error_sheet.csv", "transcripts/rank1.json"):
+        assert (out / "phase4" / f).exists()

@@ -1,0 +1,23 @@
+clip_id: cadp_000351
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+interval:
+- 5.0
+- 5.9
+confidence: medium
+participants:
+- - B4
+  - V58
+  - V76
+- - V64
+event_order:
+- pink-shirted motorcyclist B4 rides along the far side of the roundabout
+- blue pickup V64 enters (~4.92 s) and strikes the motorcyclist (~5.00-5.12 s)
+- rider carried on the pickup's front to ~5.5 s; on the road by ~5.6 s (V58/V76)
+revision: '2026-12-02: corrections from LABEL_REVIEW.md approved by the user (''Apply all proposals'')'
+previous:
+  interval:
+  - 5.0
+  - 6.3
+  confidence: low

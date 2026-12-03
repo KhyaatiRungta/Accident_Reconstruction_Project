@@ -1,0 +1,15 @@
+# CPU install (this laptop). On Colab/GPU install torch from the default index instead.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+ultralytics          # AGPL-3.0: fine for research; matters if the app is distributed
+opencv-python
+numpy
+pandas
+pydantic>=2
+pyyaml
+matplotlib
+imageio-ffmpeg       # bundled ffmpeg binary (no system ffmpeg on this machine)
+lap                  # ByteTrack association
+pytest
+clip @ git+https://github.com/ultralytics/CLIP.git   # text encoder for YOLO-World (Phase 3 open-vocabulary objects)
