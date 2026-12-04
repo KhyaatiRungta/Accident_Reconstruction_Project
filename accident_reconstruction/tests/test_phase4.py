@@ -269,3 +269,12 @@ def test_no_candidate_clip_records_that_no_model_was_used(tmp_path):
     rs = run_phase4(out, load_config(), MockBackend(), log=lambda m: None)
     v = json.loads((out / "phase4" / "validation.json").read_text())
     assert rs.reconstructions == [] and v["backend"].startswith("none") and v["model_repo"] is None
+
+
+def test_repair_of_cut_off_answer_asks_for_shorter_compact_json():
+    from accrecon.vlm_prompts import RULES, repair_prompt
+    p = repair_prompt('{"events": [', ["invalid JSON or shape: unterminated JSON object"], "timeline",
+                      'x Return JSON exactly in this shape:\n{"a": 1}')
+    assert "CUT OFF" in p and "at most 3 boxes" in p and '{"a": 1}' in p
+    assert "CUT OFF" not in repair_prompt("{}", ["event 1: unknown track id(s) ['V9']"], "timeline")
+    assert "compact JSON" in RULES

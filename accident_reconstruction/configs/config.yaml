@@ -169,7 +169,7 @@ incident:
     candidate_window_only: true
 
 vlm:
-  model_repo: Qwen/Qwen3-VL-4B-Instruct
+  model_repo: Qwen/Qwen3-VL-8B-Instruct   # upgraded from 4B after the comparison (docs/PHASE_4_REPORT.md)
   revision: null                   # null = latest; the commit hash actually used is recorded in reconstruction.json
   dtype: float16                   # T4: fp16 or 4-bit; no bf16
   load_in_4bit: false              # set true if fp16 runs out of GPU memory
@@ -177,9 +177,9 @@ vlm:
   crops: 4                         # participant crops at key signal moments (of max_frames)
   image_long_side: 896             # full frames are resized to this (limits visual tokens on a T4)
   crop_side: 448
-  max_new_tokens: 1536
+  max_new_tokens: 3072             # 8B: long answers were cut off at 1536 (phase 4 8B run)
   temperature: 0.0                 # greedy decoding
-  prompt_version: "v4"             # informational; the version in src/accrecon/vlm_prompts.py is what is recorded
+  prompt_version: "v5"             # informational; the version in src/accrecon/vlm_prompts.py is what is recorded
   json_repair_retries: 2           # Qwen3-VL-4B often needs a second repair round (Phase 4 run, 2026-12-05)
   backend: colab                   # colab (qwen) | mock
 

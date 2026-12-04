@@ -81,8 +81,13 @@ if __name__ == "__main__":
             from accrecon.vlm_backends import MockBackend
             backend = MockBackend(a.mock_mode)
         for c in clips(a):
-            if not (OUT / c / "phase4" / "packages").exists():
-                print(f"[{c}] no packages (run 'build' first)", flush=True)
+            if not list((OUT / c / "phase4" / "packages").glob("rank*/package.json")):
+                if (OUT / c / "collision_analysis.json").exists():
+                    # no candidate window: record that no model was used (keeps prompt version / backend current)
+                    run_phase4(OUT / c, cfg, backend, log=lambda m: print(m, flush=True), force=a.force)
+                    print(f"[{c}] no candidate window: no model used", flush=True)
+                else:
+                    print(f"[{c}] no packages (run 'build' first)", flush=True)
                 continue
             run_phase4(OUT / c, cfg, backend, log=lambda m: print(m, flush=True), force=a.force)
         index_page()
@@ -96,7 +101,13 @@ if __name__ == "__main__":
             has_t = list((d / "phase4" / "transcripts").glob("rank*.json"))
             pk = list((d / "phase4" / "packages").glob("rank*/package.json"))
             if pk and has_t:
+                vp = d / "phase4" / "validation.json"
+                old = {c["candidate_rank"]: c.get("seconds") for c in json.loads(vp.read_text(encoding="utf-8"))["candidates"]}
                 run_phase4(d, cfg, ReplayBackend(d), log=lambda m: print(m, flush=True), force=True)
+                v = json.loads(vp.read_text(encoding="utf-8"))   # keep the GPU run's timings (a replay takes ~0 s)
+                for c in v["candidates"]:
+                    c["seconds"] = old.get(c["candidate_rank"], c["seconds"])
+                vp.write_text(json.dumps(v, indent=1), encoding="utf-8")
             elif not pk:
                 run_phase4(d, cfg, MockBackend(), log=lambda m: None, force=True)   # no window: records "no model used"
                 print(f"[{c}] no candidate window: no model used")

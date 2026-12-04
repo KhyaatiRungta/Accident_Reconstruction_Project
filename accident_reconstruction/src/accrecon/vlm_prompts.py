@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v4"   # v4 (2026-12-05): the repair prompt repeats the required JSON shape (v3's repair did not,
+PROMPT_VERSION = "v5"   # v5 (2026-12-05): compact JSON (example shown on one line), at most 3 boxes, and a repair of a
+                        # cut-off answer asks for a shorter one (Qwen3-VL-8B wrote one number per line plus a box for every
+                        # track and hit max_new_tokens: unterminated JSON); v4 (2026-12-05): the repair prompt repeats the required JSON shape (v3's repair did not,
                         # and the model answered with plain strings); v3: incident types must list events (v2 allowed an empty list and
                         # Qwen3-VL-4B returned [] for every window); v2: cite IMAGE numbers (v1 asked for frame numbers; Qwen3-VL-4B cited image
                         # numbers anyway, so nearly every citation failed validation); empty event lists allowed
@@ -25,7 +27,7 @@ Rules:
 - Use hedged language for anything not unmistakable ("appears to", "seems to").
 - Mark each statement as "observation" (directly visible) or "interpretation" (inferred from what is visible).
 - If the images do not show an incident, say so; "no_incident" and "unclear" are valid answers.
-- Answer with ONE JSON object only, no other text."""
+- Answer with ONE compact JSON object only (no indentation, lists on one line), no other text."""
 
 
 def _context_block(pkg: dict) -> str:
@@ -71,7 +73,7 @@ TASK 1 - Incident type. Which ONE type best describes what the images show?
 - unclear: the images do not allow a decision.
 The CV system proposed "{pkg['rule_incident_type']}"; decide from the images, not from this proposal.
 Return JSON exactly in this shape:
-{json.dumps(schema, indent=1)}"""
+{json.dumps(schema)}"""
 
 
 TYPE_FOCUS = {
@@ -102,10 +104,10 @@ TASK 2 - Timeline for a {incident_type} incident. Focus: {TYPE_FOCUS.get(inciden
 {"List 3-8 events in time order (an empty list is NOT acceptable)." if incident_type not in ("no_incident", "unclear")
    else "List the main movements in time order (0-8 events)."} For each: the time
 range in seconds (from the image stamps), the track IDs involved, what is seen, the IMAGE numbers that show it,
-observation or interpretation, a confidence label and an uncertainty note. "boxes": for the 1-3 main road users, give
+observation or interpretation, a confidence label and an uncertainty note. "boxes": AT MOST 3 boxes, for the main road users: give
 one bounding box each in ONE cited full-frame image (not a crop), as [x1, y1, x2, y2] scaled 0-1000 relative to that
 image. Return JSON exactly in this shape:
-{json.dumps(schema, indent=1)}"""
+{json.dumps(schema)}"""
 
 
 def repair_prompt(previous: str, problems: list[str], task: str, original: str = "") -> str:
@@ -118,7 +120,7 @@ Your previous answer for {task} could not be accepted:
 Previous answer:
 {previous[:4000]}
 
-Return the corrected answer as ONE valid JSON object, fixing every problem listed. Keep only statements supported by
+{"Your answer was CUT OFF because it was too long: answer much more briefly (at most 8 short events, at most 3 boxes, compact JSON on as few lines as possible)." + chr(10) if any("unterminated" in p for p in problems) else ""}Return the corrected answer as ONE valid JSON object, fixing every problem listed. Keep only statements supported by
 the images, use only the track IDs given, cite images by their IMAGE NUMBER (the n in "IMG n"), and keep times inside
 the window. Every event must be an OBJECT with all the fields shown, not a sentence.
 {shape}"""
