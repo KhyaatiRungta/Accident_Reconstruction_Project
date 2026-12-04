@@ -96,6 +96,7 @@ Weights go in the folder set by `models.weights_dir` in the config. The YOLO det
 Please obtain them from the original sources under their terms. Model and dataset licences are listed in [`docs/LICENSES.md`](accident_reconstruction/docs/LICENSES.md). The Ultralytics YOLO models are AGPL-3.0, and Qwen3-VL is Apache-2.0.
 
 ## Documentation
+- [Current project state, next steps and open decisions](PROJECT_STATE.md) (kept up to date)
 - [Project context and design](PROJECT_CONTEXT.md)
 - Phase reports: [0](accident_reconstruction/docs/PHASE_0_REPORT.md) · [1](accident_reconstruction/docs/PHASE_1_REPORT.md) · [2](accident_reconstruction/docs/PHASE_2_REPORT.md) · [3](accident_reconstruction/docs/PHASE_3_REPORT.md) · [4](accident_reconstruction/docs/PHASE_4_REPORT.md)
 - [Reference-label review](accident_reconstruction/data/labels/LABEL_REVIEW.md)
