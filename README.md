@@ -71,6 +71,7 @@ python scripts/run_phase2.py --all     # detection + tracking
 python scripts/run_phase3.py --all     # incident candidates
 python scripts/check_phase2.py         # consistency checks
 python scripts/check_phase3.py
+python scripts/check_phase4.py
 python scripts/run_phase4.py build --all      # evidence packages + preview of what the VLM sees
 python scripts/run_phase4.py bundle           # zip for the Colab GPU run
 ```

@@ -12,6 +12,36 @@ import json
 from pathlib import Path
 
 
+class ReplayBackend:
+    """Re-plays the answers a real model gave (phase4/transcripts/rank<N>.json) so the CURRENT validators can be applied
+    again without a GPU. Answers are returned per task in recorded order; if the new rules ask for a repair round that
+    was never recorded, the last recorded answer of that task is returned (so the result can only get stricter)."""
+    name = "replay"
+
+    def __init__(self, clip_dir: Path):
+        self.clip_dir = Path(clip_dir)
+        v = json.loads((self.clip_dir / "phase4" / "validation.json").read_text(encoding="utf-8"))
+        self.name = v["backend"]                       # keep the real backend name (e.g. qwen)
+        self.model_repo, self.model_revision = v["model_repo"], v["model_revision"]
+        self._rank, self._queue = None, {}
+
+    def generate(self, images, prompt, pkg, task):
+        if pkg["candidate_rank"] != self._rank:
+            self._rank, self._queue = pkg["candidate_rank"], {}
+            t = json.loads((self.clip_dir / "phase4" / "transcripts" / f"rank{self._rank}.json").read_text(encoding="utf-8"))
+            for x in t:
+                self._queue.setdefault(x["task"], []).append(x["answer"])
+        q = self._queue.get(task)
+        if q:
+            ans = q.pop(0) if len(q) > 1 else q[0]
+            return ans
+        base = task.split("_", 1)[-1]                  # repairN_timeline -> timeline
+        for k in sorted((k for k in self._queue if k.endswith(base)), reverse=True):
+            if self._queue[k]:
+                return self._queue[k][-1]
+        raise KeyError(f"no recorded answer for {task}")
+
+
 class MockBackend:
     name = "mock"
 

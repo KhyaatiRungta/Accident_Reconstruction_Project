@@ -223,3 +223,49 @@ def test_empty_timeline_is_fine_for_no_incident_but_flagged_for_an_incident(tmp_
     rec2, _ = reconstruct_package(d2, load_config(), b2, log=lambda m: None)
     assert any("events list is empty" in p for t, p in b2.prompts if t == "repair1_timeline")   # repair asked
     assert any("no events" in i for i in rec2.validation_issues) and rec2.requires_manual_review
+
+
+# ------------------------------------------------------------------ audit fixes (2026-12-05)
+def test_new_grounding_warnings():
+    # P3 is not in IMG 1 (frame 20 has V9 and P3 boxes -> make an ID that is absent: V2)
+    _, e, w = parse_timeline(_timeline(track_ids=["V2"]), _pkg())
+    assert not e and any("not visible in any cited image" in x for x in w)
+    _, _, w = parse_timeline(_timeline(time_range=[0.8, 2.4]), _pkg())            # whole window
+    assert any("covers most of the window" in x for x in w)
+    two = json.loads(_timeline())
+    two["events"].append({**two["events"][0], "order": 2})
+    _, _, w = parse_timeline(json.dumps(two), _pkg())
+    assert any("duplicate of event 1" in x for x in w)
+
+
+def test_grounding_warning_requires_manual_review(tmp_path):
+    from accrecon.phase4 import reconstruct_package
+    d = _write_pkg(tmp_path, _pkg())
+    rec, _ = reconstruct_package(d, load_config(), _Scripted({"classify": [CLS], "timeline": [_timeline(time_range=[0.8, 2.4])]}),
+                                 log=lambda m: None)
+    assert rec.events and not rec.validation_issues and rec.requires_manual_review
+
+
+def test_mock_run_cannot_overwrite_real_results_and_replay_reproduces_them(tmp_path):
+    from accrecon.phase4 import run_phase4
+    from accrecon.vlm_backends import MockBackend, ReplayBackend
+    d = _write_pkg(tmp_path, _pkg())
+    out = d.parent.parent.parent
+    b = _Scripted({"classify": [CLS], "timeline": [_timeline()]})
+    b.name, b.model_repo, b.model_revision = "qwen", "Qwen/Qwen3-VL-4B-Instruct", "abc123"
+    first = run_phase4(out, load_config(), b, log=lambda m: None)
+    with pytest.raises(RuntimeError):
+        run_phase4(out, load_config(), MockBackend(), log=lambda m: None)
+    again = run_phase4(out, load_config(), ReplayBackend(out), log=lambda m: None, force=True)
+    assert again.reconstructions[0].events == first.reconstructions[0].events
+    assert again.reconstructions[0].backend == "qwen" and again.reconstructions[0].model_revision == "abc123"
+
+
+def test_no_candidate_clip_records_that_no_model_was_used(tmp_path):
+    from accrecon.phase4 import run_phase4
+    from accrecon.vlm_backends import MockBackend
+    out = tmp_path / "clip"
+    (out / "phase4" / "packages").mkdir(parents=True)
+    rs = run_phase4(out, load_config(), MockBackend(), log=lambda m: None)
+    v = json.loads((out / "phase4" / "validation.json").read_text())
+    assert rs.reconstructions == [] and v["backend"].startswith("none") and v["model_repo"] is None

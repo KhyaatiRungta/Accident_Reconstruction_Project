@@ -5,6 +5,7 @@ python scripts/run_phase4.py run --all --backend mock    # smoke test without a 
 python scripts/run_phase4.py bundle                      # outputs/phase4_bundle.zip -> upload to Colab
 python scripts/run_phase4.py run --all --backend qwen    # in Colab (GPU), from the bundle
 python scripts/run_phase4.py import phase4_results.zip   # bring Colab results back (phase4 outputs only)
+python scripts/run_phase4.py revalidate --all            # re-check the saved model answers with the current rules (no GPU)
 """
 import argparse
 import json
@@ -51,13 +52,14 @@ def index_page():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "run", "bundle", "import"])
+    ap.add_argument("cmd", choices=["build", "run", "bundle", "import", "revalidate"])
     ap.add_argument("path", nargs="?")
     ap.add_argument("--clip-id", nargs="*")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--backend", default="mock", choices=["mock", "qwen"])
     ap.add_argument("--mock-mode", default="grounded", choices=["grounded", "malformed_once", "ungrounded"])
     ap.add_argument("--model-path", help="local copy of the model (folder with SOURCE.json: repo + commit)")
+    ap.add_argument("--force", action="store_true", help="allow a mock run to overwrite real model results")
     a = ap.parse_args()
     cfg = load_config()
 
@@ -82,7 +84,22 @@ if __name__ == "__main__":
             if not (OUT / c / "phase4" / "packages").exists():
                 print(f"[{c}] no packages (run 'build' first)", flush=True)
                 continue
-            run_phase4(OUT / c, cfg, backend, log=lambda m: print(m, flush=True))
+            run_phase4(OUT / c, cfg, backend, log=lambda m: print(m, flush=True), force=a.force)
+        index_page()
+
+    elif a.cmd == "revalidate":
+        # apply the CURRENT validators to the answers the model already gave (no GPU, identical answers)
+        from accrecon.phase4 import run_phase4
+        from accrecon.vlm_backends import MockBackend, ReplayBackend
+        for c in clips(a):
+            d = OUT / c
+            has_t = list((d / "phase4" / "transcripts").glob("rank*.json"))
+            pk = list((d / "phase4" / "packages").glob("rank*/package.json"))
+            if pk and has_t:
+                run_phase4(d, cfg, ReplayBackend(d), log=lambda m: print(m, flush=True), force=True)
+            elif not pk:
+                run_phase4(d, cfg, MockBackend(), log=lambda m: None, force=True)   # no window: records "no model used"
+                print(f"[{c}] no candidate window: no model used")
         index_page()
 
     elif a.cmd == "bundle":

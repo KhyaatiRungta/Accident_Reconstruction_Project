@@ -76,7 +76,7 @@ def reconstruct_package(pkg_dir: Path, cfg: PipelineConfig, backend, log=print) 
         candidate_rank=pkg["candidate_rank"], candidate_interval=tuple(pkg["candidate_interval"]),
         vlm_type_confidence=Confidence(cls.confidence) if cls is not None and not c_err else None,
         backend=backend.name, validation_issues=issues,
-        requires_manual_review=bool(issues or disagree or tl is None or not events
+        requires_manual_review=bool(issues or t_warn or disagree or tl is None or not events
                                     or pkg["rule_status"] == "uncertain"))
     report = {"candidate_rank": pkg["candidate_rank"], "vlm_type": vlm_type, "rule_type": pkg["rule_incident_type"],
               "type_disagreement": disagree, "errors": issues, "warnings": c_warn + t_warn, "events_kept": len(events),
@@ -147,9 +147,15 @@ def build_phase4(out: Path, cfg: PipelineConfig) -> list[Path]:
     return dirs
 
 
-def run_phase4(out: Path, cfg: PipelineConfig, backend, log=print) -> ReconstructionSet:
+def run_phase4(out: Path, cfg: PipelineConfig, backend, log=print, force: bool = False) -> ReconstructionSet:
     root = out / "phase4" / "packages"
     dirs = sorted([d for d in root.glob("rank*") if (d / "package.json").exists()], key=lambda p: int(p.name[4:]))
+    old = out / "reconstruction.json"
+    if dirs and old.exists() and not force and backend.name == "mock":
+        prev = {r.get("backend") for r in json.loads(old.read_text(encoding="utf-8")).get("reconstructions", [])}
+        if prev - {"mock", None}:
+            raise RuntimeError(f"{out.name}: reconstruction.json holds real model results ({sorted(prev)}); "
+                               f"a mock run would overwrite them (use force=True / --force)")
     recs, reports = [], []
     for d in dirs:
         rec, rep = reconstruct_package(d, cfg, backend, log)
@@ -158,9 +164,10 @@ def run_phase4(out: Path, cfg: PipelineConfig, backend, log=print) -> Reconstruc
     rs = ReconstructionSet(clip_id=out.name, reconstructions=recs,
                            note=None if dirs else "Phase 3 found no candidate window; nothing was sent to the VLM.")
     (out / "reconstruction.json").write_text(rs.model_dump_json(indent=1), encoding="utf-8")
-    (out / "phase4" / "validation.json").write_text(json.dumps({"backend": backend.name, "model_repo": backend.model_repo,
-                                                                "model_revision": backend.model_revision,
-                                                                "prompt_version": PROMPT_VERSION, "candidates": reports},
-                                                               indent=1), encoding="utf-8")
+    used = dirs != []                         # no candidate window: no model was called at all
+    (out / "phase4" / "validation.json").write_text(json.dumps({
+        "backend": backend.name if used else "none (no candidate window)",
+        "model_repo": backend.model_repo if used else None, "model_revision": backend.model_revision if used else None,
+        "prompt_version": PROMPT_VERSION, "candidates": reports}, indent=1), encoding="utf-8")
     write_error_sheet(out, rs, reports)
     return rs

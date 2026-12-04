@@ -7,7 +7,8 @@ for manual review) or 'warnings' (kept, reported in the error sheet).
              injury/severity/death)
   warnings : event time does not contain any cited frame time; Strong confidence without evidence frames;
              causal wording in an 'observation'; events out of order; a cited box that does not match the
-             track's box in that frame (IoU < 0.3)
+             track's box in that frame (IoU < 0.3); a named track not visible in any cited image; a time range
+             covering most of the window; a duplicate event. Any timeline warning => requires_manual_review.
 """
 from __future__ import annotations
 
@@ -131,7 +132,7 @@ def parse_timeline(text: str, pkg: dict, margin: float = 0.25, require_events: b
     by_index = {im["index"]: im for im in pkg["images"]}
     ids = set(pkg["visible_track_ids"]) | {p["id"] for p in pkg["participants"]} | {o["id"] for o in pkg.get("objects", [])}
     w0, w1 = pkg["window"][0] - margin, pkg["window"][1] + margin
-    last = 0
+    last, seen_actions = 0, {}
     for e in out.events:
         tag = f"event {e.order}"
         bad_ids = [t for t in e.track_ids if t not in ids]
@@ -156,6 +157,22 @@ def parse_timeline(text: str, pkg: dict, margin: float = 0.25, require_events: b
         if e.order < last:
             warnings.append(f"{tag}: events out of order")
         last = e.order
+        # an ID the event names must be visible in at least one image it cites (else the statement is unanchored)
+        cited = [by_index[n] for n in e.evidence_images if n in by_index]
+        if cited:
+            seen = set().union(*[set(im["track_boxes"]) for im in cited])
+            unseen = [t for t in e.track_ids if t not in seen and not t.startswith("O")]
+            if unseen:
+                warnings.append(f"{tag}: track(s) {unseen} not visible in any cited image")
+        # a range covering most of a >1 s window carries no ordering information
+        span = pkg["window"][1] - pkg["window"][0]
+        if span > 1.0 and (b - a) >= 0.8 * span:
+            warnings.append(f"{tag}: time range covers most of the window (no ordering information)")
+        key = (" ".join(e.action.lower().split()), tuple(sorted(e.track_ids)))
+        if key in seen_actions:
+            warnings.append(f"{tag}: duplicate of event {seen_actions[key]}")
+        else:
+            seen_actions[key] = e.order
     for h in forbidden_hits(" ".join(out.uncertainty_notes)):
         errors.append(f"uncertainty_notes: forbidden content ({h})")
     for bx in out.boxes:

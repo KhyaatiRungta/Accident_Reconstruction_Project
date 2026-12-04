@@ -1,7 +1,7 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-05 (Phase 4 run)
-**One-line status:** Phases 0–4 are done. Phase 4 ran Qwen3-VL-4B on the university GPU server: incident types are useful, timelines are thin, and the gate is partly met. **Waiting for the owner's review and the go-ahead before Phase 5.**
+**Last updated:** 2026-12-05 (Phase 4 run and audit)
+**One-line status:** Phases 0–4 are done. Phase 4 ran Qwen3-VL-4B on the university GPU server: incident types are useful, timelines are thin, and the gate is partly met. The Phase 4 audit fixed 7 errors (see its report). **Waiting for the owner's go-ahead before Phase 5.**
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -72,8 +72,8 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 * **Phase 5 must treat VLM statements as weak, unverified evidence.**
 
 **Software health:**
-* 97 tests pass;
-* `check_phase2.py` passes 13/13 clips × 17 checks, and `check_phase3.py` passes 13/13 × 15.
+* 101 tests pass;
+* `check_phase2.py` passes 13/13 clips × 17 checks, `check_phase3.py` 13/13 × 15, and `check_phase4.py` 13/13 × 14.
 
 ## 4. Next steps (in order)
 0. **Now: the owner reviews Phase 4.** Read the results in `docs/PHASE_4_REPORT.md`, optionally confirm `outputs/<clip>/phase4/error_sheet.csv`, and decide on the Phase 4 options (Qwen3-VL-8B, a prompt without CV hints, video input, or accept 4B). **Phase 5 starts only after the go-ahead.**
@@ -118,9 +118,10 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 ## 7. How to check the project quickly
 From `accident_reconstruction/`, with the venv:
 ```
-python -m pytest -q                  # expect 95 passed
+python -m pytest -q                  # expect 101 passed
 python scripts/check_phase2.py       # expect 13/13 clips pass all 17 checks
 python scripts/check_phase3.py       # expect 13/13 clips pass all 15 checks
+python scripts/check_phase4.py       # expect 13/13 clips pass all 14 checks
 python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
 ```
 
@@ -156,4 +157,10 @@ python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
 * **2026-12-05:**
   * This state file created.
   * University GPU server set up (key-based SSH, isolated conda env, model verified by SHA-256).
-  * Phase 4 run with prompts v1→v4 (format fixes); results reviewed; report updated; 97 tests pass.
+  * Phase 4 run with prompts v1→v4 (format fixes); results reviewed.
+  * Phase 4 audit fixed:
+    * stale mock records on 7 no-candidate clips;
+    * a mock-overwrite guard;
+    * 3 new grounding warnings (duplicates, vague times, unseen IDs), which now force manual review;
+    * `check_phase4.py` and `revalidate` (replay, no GPU).
+  * Report rewritten; 101 tests pass.

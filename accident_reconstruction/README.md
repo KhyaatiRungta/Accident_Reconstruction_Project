@@ -11,7 +11,7 @@ Full design: `../PROJECT_CONTEXT.md`. Licences: `docs/LICENSES.md`.
 | 1 | Frames + privacy masking (`docs/PHASE_1_REPORT.md`) | done |
 | 2 | Detection + tracking + trajectories (`docs/PHASE_2_REPORT.md`) | done (participant IDs confirmed) |
 | 3 | Incident candidates (`docs/PHASE_3_REPORT.md`) | done, audited; label corrections + privacy fixes applied; 2 open decisions (`data/labels/LABEL_REVIEW.md`) |
-| 4 | VLM reconstruction (`docs/PHASE_4_REPORT.md`) | done (Qwen3-VL-4B on the university GPU server, prompt v4); gate partly met, awaiting owner review |
+| 4 | VLM reconstruction (`docs/PHASE_4_REPORT.md`) | done and audited (Qwen3-VL-4B on the university GPU server, prompt v4); gate partly met; awaiting owner go-ahead for Phase 5 |
 | 5–7 | Verification → report/UI → evaluation | not started |
 
 ## Setup (Windows, CPU)
@@ -38,7 +38,9 @@ C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\fix_privacy.py --all   
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py build --all              # evidence packages + phase4\preview.html
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py run --all --backend mock # smoke test (not a model result)
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py bundle                   # outputs\phase4_bundle.zip for Colab
-C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py import phase4_results.zip # bring Colab results back
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py import phase4_results.zip # bring GPU results back
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py revalidate --all       # re-check saved model answers with current rules (no GPU)
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\check_phase4.py          # 14 consistency checks per clip
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\make_sample_clip.py
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\manifest_tool.py add data\raw\clip.mp4 --clip-id clip_001 --source CADP --licence "research only" --incident-type vehicle_vehicle
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\preview_clip.py data\raw\clip.mp4 --clip-id clip_001
