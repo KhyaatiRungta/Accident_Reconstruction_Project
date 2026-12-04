@@ -1,7 +1,11 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-05 (Phase 4 run and audit)
-**One-line status:** Phases 0–4 are done. Phase 4 ran Qwen3-VL-4B on the university GPU server: incident types are useful, timelines are thin, and the gate is partly met. The Phase 4 audit fixed 7 errors (see its report). **Waiting for the owner's go-ahead before Phase 5.**
+**Last updated:** 2026-12-05 (Phase 4 upgraded to Qwen3-VL-8B; Phase 5 built and audited)
+**One-line status:** Phases 0–5 are done.
+* Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
+* Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
+
+**Waiting for the owner's go-ahead before Phase 6** (report + Streamlit UI).
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -12,7 +16,7 @@ A research prototype that turns road-incident CCTV video into a structured, audi
 1. privacy masking (faces and licence plates);
 2. detection and tracking of road users;
 3. the likely incident window and the road users involved;
-4. a vision-language-model (Qwen3-VL-4B) event timeline grounded in frames and track IDs;
+4. a vision-language-model (Qwen3-VL-8B) event timeline grounded in frames and track IDs;
 5. contributing factors with verification;
 6. a report and UI;
 7. evaluation.
@@ -27,13 +31,14 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Code package | `accident_reconstruction/src/accrecon/` | yes |
 | Command-line scripts | `accident_reconstruction/scripts/` | yes |
 | All parameters and thresholds | `accident_reconstruction/configs/config.yaml` | yes |
-| Phase reports (full detail) | `accident_reconstruction/docs/PHASE_0..4_REPORT.md` | yes |
+| Phase reports (full detail) | `accident_reconstruction/docs/PHASE_0..5_REPORT.md` | yes |
 | Licence register | `accident_reconstruction/docs/LICENSES.md` | yes |
 | Clip list / reference labels | `accident_reconstruction/data/manifest.csv`, `data/labels/*.yaml`, `data/labels/LABEL_REVIEW.md` | yes |
 | Colab notebook (Phase 4) | `accident_reconstruction/notebooks/phase4_qwen_colab.ipynb` | yes |
 | Raw footage (13 clips) | `accident_reconstruction/data/raw/` | **no** (CADP: research only, no redistribution) |
 | All generated outputs (masked videos, tracks, candidates, packages, reports) | `accident_reconstruction/outputs/` | **no** (derived from footage) |
 | Colab upload bundle | `accident_reconstruction/outputs/phase4_bundle.zip` (10.8 MB) | **no** |
+| Archived Phase 4 runs (4B v4, 8B v4, 8B v5) + 4B-based Phase 5 results | `accident_reconstruction/outputs/_phase4_archive/` (server: `~/accrecon/runs/`) | **no** |
 | Python environment | `~/venvs/accrecon` (Python 3.12, CPU), kept outside OneDrive on purpose | no |
 | Model weights | `~/venvs/weights` (yolo11n/s/m, yolo26m_face_lp, YuNet, yolov8s-worldv2, CLIP) | no |
 | GitHub | https://github.com/KhyaatiRungta/Accident_Reconstruction_Project (currently **public**; the owner plans to make it private later) | — |
@@ -51,8 +56,9 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | 1 Privacy masking | Done | `anonymized_video.mp4`, mask log, residual audit | Masking uses an ensemble: YOLO26m face/plate detector at 960+1600, YuNet, and a head-from-person box (whole box when the person is lying). Each mask is held ±2 frames. **Super resolution is off**, because synthetic pixels must never become evidence. |
 | 2 Detection + tracking | Done | tracks, trajectories, overlay videos, participant IDs | Detection uses yolo11s: yolo11n missed an overturning car, and yolo11m gave the same results at 2.4× the cost. ByteTrack is used for fixed cameras and BoT-SORT for moving ones. Tracks broken at an impact get *suggested* links, never automatic merges. The reviewer **confirmed** the participant ID lists. |
 | 3 Incident candidates | Done and audited | `collision_analysis.json`, evidence frames, evaluation | **Rules, not training.** A candidate needs several independent kinds of evidence; contact alone never counts. Guards cover depth and occlusion, frozen footage, truncated boxes, tiny people and camera motion. A "vanish probe" re-detects people lying on the road. Each guard was added after a specific error, so the scores are a **development fit**. |
-| 4 VLM reconstruction | **Done (gate partly met)** | 12 windows reconstructed with Qwen3-VL-4B (commit ebb281e) on a V100, prompt **v4**: `reconstruction.json`, transcripts, error sheets | The model runs on the professor's GPU server: the laptop has no GPU, and the server beat Colab. The prompt classifies the type first, then asks for a timeline; JSON is validated and repaired. v1→v4 fixed **format** problems only (image vs frame numbers, empty timelines, the repair prompt shape). |
-| 5–7 | Not started | — | Phase 5: contributing factors and verification. Phase 6: report and Streamlit UI. Phase 7: evaluation. |
+| 4 VLM reconstruction | **Done; 8B upgrade adopted** | 12 windows reconstructed with **Qwen3-VL-8B** (commit 0c351dd) on a V100, prompt **v5**: `reconstruction.json`, transcripts, error sheets. 4B results archived. | The model runs on the professor's GPU server: the laptop has no GPU, and the server beat Colab. The prompt classifies the type first, then asks for a timeline; JSON is validated and repaired. v1→v5 fixed **format** problems only (v5: compact JSON, because 8B answers were cut off at the token limit). 8B was adopted because its timelines name the actual contact or fall; its type step is weaker, so Phase 5 never trusts the VLM type alone. |
+| 5 Factors + verification | **Done and audited (gate met)** | `evidence.json`, `verification.json`, `contributing_factors.json`, `phase5/report.html`, claim test table | **Deterministic rules, no verifier LLM.** Claims come from Phase 3 candidates and VLM events; each claim type has its own evidence rule. Speed, intent, driver state, fault and injury are always unsupported. Confidence comes from independent CV evidence, never from the model. VLM statements are weak evidence and never support themselves. Compound statements are checked clause by clause, and the weakest clause decides. Factors only come from behaviour ≥ 0.2 s before contact, are at most Moderate, and include alternatives. Otherwise the clip abstains. |
+| 6–7 | Not started | — | Phase 6: report (PDF + `final_report.json`) and Streamlit UI. Phase 7: evaluation and packaging. |
 
 **Phase 3 results (12 development clips, labels corrected and approved 2026-12-02):**
 * clip-level precision 1.00, recall 0.857, F1 0.923;
@@ -65,33 +71,54 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 * **LAPD is found only at rank 4, as "uncertain":** the camera moves and the impact is hidden by a freeze in the footage.
 * There are no held-out clips.
 
-**Phase 4 results (prompt v4, assistant-drafted review, owner to confirm):**
-* Type correct on 5/6 true incident windows (000351 → unclear). All 3 pure false candidates rejected as no_incident.
-* Timelines exist for 4/6 true windows; none for 000339 and 000351. They miss contact/fall moments, use whole-window times, and include 2 wrong-ID statements and some CV-hint paraphrasing.
-* 0 forbidden claims in 33 answers. 12 cited boxes don't match the tracks (weak localization; the conversion was verified).
-* **Phase 5 must treat VLM statements as weak, unverified evidence.**
+**Phase 4 results (Qwen3-VL-8B, prompt v5; assistant-drafted review, owner to confirm):**
+* Type correct on 4/6 true incident windows. 000339 came back unclear and 000351 #1 no_incident (4B got 5/6). All 3 false candidates rejected; 1 overcall (LAPD #2).
+* The key contact or fall is stated correctly in **4/6** true windows: 000198, 000264, 0IPAg, and LAPD (4B: 1/6).
+* 000339 has no timeline. 000351 #4 still names the wrong rider (B5).
+* 4 duplicate warnings (4B: 14). One injury statement was blocked by the validator. 20 cited boxes don't match the tracks (weak localization).
+
+**Phase 5 results (on the 8B timelines):**
+* 6/7 incident clips get a verified incident claim that overlaps the label:
+  * 4 supported: 000198, 000264, 000339, 0IPAg;
+  * LAPD partially supported, because the impact is in frozen footage;
+  * 000351 sent to review, because the VLM says no_incident while CV shows contact.
+  * The 7th incident (000237) was missed by Phase 3, so that clip abstains.
+* 4/4 no-incident clips abstain.
+* VLM statements: 11 supported, 20 partial, 3 insufficient, 1 review, 4 duplicates rejected. Every wrong 8B statement found in review was rejected, downgraded or flagged.
+* Claim test table: **66/66** invalid claims rejected (speed, intent, fault, right of way, injury, unknown IDs, times outside the video, contradicted motion).
+* **Known false verification:** two 000351 windows after the crash (#2, #4) are verified, because every CV signal agrees there. Human review remains responsible.
 
 **Software health:**
-* 101 tests pass;
-* `check_phase2.py` passes 13/13 clips × 17 checks, `check_phase3.py` 13/13 × 15, and `check_phase4.py` 13/13 × 14.
+* 151 tests pass (49 for Phase 5);
+* `check_phase2.py` passes 13/13 clips × 17 checks, `check_phase3.py` 13/13 × 15, `check_phase4.py` 13/13 × 14, and `check_phase5.py` 13/13 × 16;
+* `run_phase5.py tests`: 66/66 invalid claims rejected.
 
 ## 4. Next steps (in order)
-0. **Now: the owner reviews Phase 4.** Read the results in `docs/PHASE_4_REPORT.md`, optionally confirm `outputs/<clip>/phase4/error_sheet.csv`, and decide on the Phase 4 options (Qwen3-VL-8B, a prompt without CV hints, video input, or accept 4B). **Phase 5 starts only after the go-ahead.**
-   *Steps 1–4 below are DONE (kept for the record).*
-1. **Get GPU access** (done: the professor provided a university GPU server with 2× V100 32 GB). A mail to the professor asks for Colab Pro or compute units: **NVIDIA L4 (24 GB) preferred, T4 (16 GB) minimum.** Reason: Qwen3-VL-4B in fp16 needs about 9 GB plus memory for 16 images per request; the L4 is 2–3× faster than the T4 and has bf16. The A100 is overkill.
-2. **Run Phase 4 on Colab:**
-   * open `notebooks/phase4_qwen_colab.ipynb` and set the runtime to L4 or T4;
-   * upload `outputs/phase4_bundle.zip` and run all cells (about a 9 GB model download, then 1–3 min per window; 12 windows);
-   * download `phase4_results.zip`.
-   If the bundle is older than the latest packages, rebuild it first: `python scripts/run_phase4.py bundle`.
-3. **Import:** `python scripts/run_phase4.py import phase4_results.zip`. The overview appears in `outputs/phase4_index.html`.
-4. **Phase 4 gate (needs the human):** fill `outputs/<clip>/phase4/error_sheet.csv`, recording missed events, wrong IDs, wrong order, fabricated details and unsupported certainty. Gate: a useful, mostly grounded event sequence, with errors understood **before** any polished reporting.
-5. **Discuss the Phase 4 outcome, then start Phase 5 only with the owner's go-ahead.**
+0. **Now: the owner reviews Phases 4 and 5.**
+   * Read `docs/PHASE_4_REPORT.md` (8B vs 4B) and `docs/PHASE_5_REPORT.md`.
+   * Open `outputs/phase5_index.html` and `outputs/phase5_claim_tests.html`.
+   * Optionally confirm `outputs/<clip>/phase4/error_sheet.csv`.
+   * **Phase 6 starts only after the go-ahead.**
+1. **Phase 6 (after go-ahead): report and Streamlit UI.**
+   * Build `final_report.json` and a PDF **only** from `verification.json`, `contributing_factors.json` and `evidence.json`:
+     * supported and partial claims, with caveats;
+     * unsupported claims omitted;
+     * abstentions stated;
+     * evidence IDs kept.
+   * Streamlit runs the pipeline as a background job.
+   * Gate: no new analysis in the report; claims match the verified JSON.
+2. Phase 7: evaluation per incident type, README, clean-setup demo.
+3. Optional Phase 4 experiments (not blocking):
+   * a prompt without the CV-signal list, because the model paraphrases the hints;
+   * native video input for the window.
+
+*Done earlier (kept for the record): GPU access (the professor's server, 2× V100 32 GB); Phase 4 run, import and review; the 8B upgrade.*
 
 ## 5. Open decisions (owner's call)
 | Decision | Options | Notes |
 |---|---|---|
-| Phase 4 model / prompt | Qwen3-VL-8B / no-CV-hint prompt / video input / accept 4B | 8B fits on the V100 (~17 GB fp16); the plan allows it as an upgrade. |
+| 000351 after-crash windows (#2, #4) | treat as part of the incident / as separate false candidates | Phase 5 verifies them because every CV signal agrees; they are not the labelled event. |
+| Phase 4 further experiments | no-CV-hint prompt / video input / none | The 8B upgrade is done and adopted (owner approved trying 8B on 2026-12-05). |
 | 000237: second party? | keep `vehicle_object` only / also record a possible vehicle_vehicle contact | A silver car (V16/V33) is at the truck front at ~1.87–2.03 s; contact can't be confirmed. Recorded in that label's `open_question`. |
 | 08PPP (snow skids) | label specific skid events / keep it out of scoring | It is unlabelled and unscored now. |
 | Repo visibility | public now / private | The owner plans to make it private later. Advice: no licence file while it may go private; AGPL-3.0 if it stays public (YOLO is AGPL). Going private later doesn't undo existing clones or forks. |
@@ -118,11 +145,14 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 ## 7. How to check the project quickly
 From `accident_reconstruction/`, with the venv:
 ```
-python -m pytest -q                  # expect 101 passed
+python -m pytest -q                  # expect 151 passed
 python scripts/check_phase2.py       # expect 13/13 clips pass all 17 checks
 python scripts/check_phase3.py       # expect 13/13 clips pass all 15 checks
 python scripts/check_phase4.py       # expect 13/13 clips pass all 14 checks
+python scripts/check_phase5.py       # expect 13/13 clips pass all 16 checks
+python scripts/run_phase5.py tests   # expect 66/66 invalid claims rejected
 python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
+python scripts/eval_phase5.py        # Phase 5 scores against the labels
 ```
 
 ## 8. Gotchas learned the hard way
@@ -136,7 +166,8 @@ python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
   * login is with an SSH key on the laptop (`~/.ssh/gpu_server`); the password is stored nowhere;
   * the login wrapper drops you into a container and needs a terminal (`ssh -tt`); `scp`/`sftp` and reverse tunnels don't work, so files go over the terminal as checksummed base64;
   * the project lives in `~/accrecon` with conda env `accrecon`. Always use `PYTHONNOUSERSITE=1`, otherwise user-level packages leak in;
-  * the model's local copy is `~/accrecon/models/Qwen3-VL-4B-Instruct`; run with `--model-path` and `HF_HUB_OFFLINE=1`;
+  * the model copies are `~/accrecon/models/Qwen3-VL-8B-Instruct` (current) and `...-4B-Instruct`; run with `--model-path` and `HF_HUB_OFFLINE=1`;
+  * `run` writes outputs on the server; bring them back with a results zip and `run_phase4.py import`, then `revalidate` (keeps the GPU timings);
   * the Hugging Face "xet" download stalled; the chunked parallel download worked;
   * the shared account also has another env (`drowsy`) and 85 GB of other models: leave them alone.
 
@@ -164,3 +195,16 @@ python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
     * 3 new grounding warnings (duplicates, vague times, unseen IDs), which now force manual review;
     * `check_phase4.py` and `revalidate` (replay, no GPU).
   * Report rewritten; 101 tests pass.
+  * Owner approved trying **Qwen3-VL-8B** and then Phase 5.
+  * 8B downloaded (SHA-256 verified) and run. Prompt v5 fixes 8B's cut-off JSON; `max_new_tokens` is now 3072.
+  * 8B adopted: key events stated correctly in 4/6 vs 1/6 windows. 4B results archived.
+  * Phase 4 fixes:
+    * `run` now records no-candidate clips;
+    * `revalidate` keeps the GPU timings.
+  * **Phase 5 built:**
+    * evidence index;
+    * claim verification with per-type rules and clause splitting;
+    * confidence from evidence;
+    * contributing factors with abstention;
+    * `check_phase5.py`, the claim test table and `eval_phase5.py`.
+  * Phase 5 audit fixed 11 errors (see its report). Gate met; 151 tests pass.

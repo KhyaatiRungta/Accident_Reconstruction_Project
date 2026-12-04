@@ -11,7 +11,8 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-SCHEMA_VERSION = "0.2.0"   # 0.2.0: Reconstruction fields for Phase 4, ReconstructionSet
+SCHEMA_VERSION = "0.3.0"   # 0.2.0: Reconstruction fields for Phase 4, ReconstructionSet
+                           # 0.3.0: Phase 5 fields (evidence measures, claim checks), EvidenceSet, VerificationSet
 
 TRACK_ID_RE = re.compile(r"^[VPBO]\d+$")
 EVIDENCE_ID_RE = re.compile(r"^E\d{3,}$")
@@ -244,12 +245,18 @@ class ReconstructionSet(_Strict):
 # ---------------------------------------------------------------- stages 8 & 9
 class EvidenceRecord(_Strict):
     evidence_id: str
-    type: Literal["frame_observation", "track_measurement", "detection", "signal", "vlm_observation"]
+    type: Literal["frame_observation", "track_measurement", "detection", "signal", "vlm_observation", "video_quality"]
     timestamp_seconds: float = Field(ge=0)
     frame_id: Optional[int] = Field(default=None, ge=0)
     track_ids: list[TrackId] = []
     observation: str
     artifact: Optional[str] = None
+    # added in schema 0.3.0 (Phase 5): machine-readable facts behind the observation text
+    time_range: Optional[tuple[float, float]] = None
+    measure: Optional[str] = None           # signal name (contact, ...) or measurement (motion_state, track_end, ...)
+    value: Optional[float] = None
+    candidate_rank: Optional[int] = Field(default=None, ge=1)
+    source: Optional[str] = None            # phase3 | tracks | phase4_package | phase4_vlm
 
     @field_validator("evidence_id")
     @classmethod
@@ -267,6 +274,14 @@ class ClaimRecord(_Strict):
     confidence: Confidence
     status: ClaimStatus
     caveat: Optional[str] = None
+    # added in schema 0.3.0 (Phase 5)
+    source: Optional[str] = None            # rule (Phase 3 candidate) | vlm (Phase 4 event) | test
+    candidate_rank: Optional[int] = Field(default=None, ge=1)
+    time_range: Optional[tuple[float, float]] = None
+    track_ids: list[str] = []
+    contradicting_evidence_ids: list[str] = []
+    checks: list[str] = []                  # every deterministic check applied and its outcome
+    requires_manual_review: bool = False
 
     @field_validator("claim_id")
     @classmethod
@@ -285,6 +300,8 @@ class ContributingFactor(_Strict):
     alternative_interpretations: list[str] = []
     caveat: str
     requires_manual_review: bool = False
+    candidate_rank: Optional[int] = Field(default=None, ge=1)   # added in 0.3.0
+    claim_id: Optional[str] = None                               # the verified incident claim it depends on
 
 
 class ContributingFactors(_Strict):
@@ -292,6 +309,24 @@ class ContributingFactors(_Strict):
     factors: list[ContributingFactor] = []
     abstained: bool = False
     abstention_reason: Optional[str] = None
+    schema_version: str = SCHEMA_VERSION
+    limitations: list[str] = []
+
+
+class EvidenceSet(_Strict):
+    """evidence.json: every evidence record a Phase 5 claim or factor may cite."""
+    clip_id: str
+    schema_version: str = SCHEMA_VERSION
+    evidence: list[EvidenceRecord] = []
+
+
+class VerificationSet(_Strict):
+    """verification.json: every claim (Phase 3 candidates, Phase 4 events) with its deterministic verdict."""
+    clip_id: str
+    schema_version: str = SCHEMA_VERSION
+    claims: list[ClaimRecord] = []
+    limitations: list[str] = []
+    note: Optional[str] = None
 
 
 # -------------------------------------------------------------------- manifest
@@ -320,8 +355,8 @@ ALL_ARTIFACT_MODELS = {
     "tracks.json (row)": TrackRecord,
     "collision_analysis.json": CollisionAnalysis,
     "reconstruction.json": ReconstructionSet,
-    "evidence.json (row)": EvidenceRecord,
-    "verification.json (claim)": ClaimRecord,
+    "evidence.json": EvidenceSet,
+    "verification.json": VerificationSet,
     "contributing_factors.json": ContributingFactors,
     "manifest.csv (row)": ManifestRow,
 }
