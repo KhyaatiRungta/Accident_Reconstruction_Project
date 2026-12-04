@@ -7,13 +7,17 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v4"   # v4 (2026-12-05): the repair prompt repeats the required JSON shape (v3's repair did not,
+                        # and the model answered with plain strings); v3: incident types must list events (v2 allowed an empty list and
+                        # Qwen3-VL-4B returned [] for every window); v2: cite IMAGE numbers (v1 asked for frame numbers; Qwen3-VL-4B cited image
+                        # numbers anyway, so nearly every citation failed validation); empty event lists allowed
 TYPES = ["vehicle_vehicle", "vehicle_vru", "vehicle_object", "single_vehicle", "no_incident", "unclear"]
 CONFIDENCE = ["Strong", "Moderate", "Weak", "Insufficient"]
 
 RULES = """You are assisting a careful human reviewer of road-traffic video. Describe only what is VISIBLE.
 Rules:
-- Use only the images provided. Each image is stamped "IMG n | frame F | t=T s"; cite FRAME numbers (F), not image numbers.
+- Use only the images provided. Each image is stamped "IMG n | frame F | t=T s". Cite images by their IMAGE NUMBER n
+  (the number after "IMG"), as plain integers.
 - Refer to road users only by the track IDs drawn on the images (V = vehicle, P = person, B = bicycle/motorcycle).
   If something relevant has no ID, say "an untracked road user" and explain in uncertainty notes.
 - Do NOT state or estimate speed in units (km/h, mph, m/s), distances in metres, intent, attention, distraction,
@@ -53,7 +57,7 @@ def _context_block(pkg: dict) -> str:
 
 def classify_prompt(pkg: dict) -> str:
     schema = {"incident_type": "|".join(TYPES), "confidence": "|".join(CONFIDENCE),
-              "evidence_frame_ids": ["<frame numbers that show it>"], "reason": "<one or two hedged sentences>"}
+              "evidence_images": ["<image numbers n that show it>"], "reason": "<one or two hedged sentences>"}
     return f"""{RULES}
 
 {_context_block(pkg)}
@@ -86,23 +90,26 @@ TYPE_FOCUS = {
 
 def timeline_prompt(pkg: dict, incident_type: str) -> str:
     ex_event = {"order": 1, "time_range": [0.0, 0.0], "track_ids": ["V1"], "action": "<hedged description>",
-                "evidence_frame_ids": [0], "kind": "observation|interpretation", "confidence": "|".join(CONFIDENCE),
+                "evidence_images": [1], "kind": "observation|interpretation", "confidence": "|".join(CONFIDENCE),
                 "uncertainty_note": "<or null>"}
     schema = {"time_range": [0.0, 0.0], "events": [ex_event], "uncertainty_notes": ["<what is not visible or unsure>"],
-              "boxes": [{"track_id": "V1", "frame_id": 0, "bbox_2d": [0, 0, 1000, 1000]}]}
+              "boxes": [{"track_id": "V1", "image": 1, "bbox_2d": [0, 0, 1000, 1000]}]}
     return f"""{RULES}
 
 {_context_block(pkg)}
 
 TASK 2 - Timeline for a {incident_type} incident. Focus: {TYPE_FOCUS.get(incident_type, TYPE_FOCUS['unclear'])}
-List the events in time order (3-8 events). For each: the time range in seconds (from the image stamps), the track IDs
-involved, what is seen, the frames that show it, observation or interpretation, a confidence label and an uncertainty
-note. "boxes": for the 1-3 main road users, give one bounding box each in ONE cited full frame (not a crop), as
-[x1, y1, x2, y2] scaled 0-1000 relative to that image. Return JSON exactly in this shape:
+{"List 3-8 events in time order (an empty list is NOT acceptable)." if incident_type not in ("no_incident", "unclear")
+   else "List the main movements in time order (0-8 events)."} For each: the time
+range in seconds (from the image stamps), the track IDs involved, what is seen, the IMAGE numbers that show it,
+observation or interpretation, a confidence label and an uncertainty note. "boxes": for the 1-3 main road users, give
+one bounding box each in ONE cited full-frame image (not a crop), as [x1, y1, x2, y2] scaled 0-1000 relative to that
+image. Return JSON exactly in this shape:
 {json.dumps(schema, indent=1)}"""
 
 
-def repair_prompt(previous: str, problems: list[str], task: str) -> str:
+def repair_prompt(previous: str, problems: list[str], task: str, original: str = "") -> str:
+    shape = original[original.find("Return JSON exactly in this shape:"):] if "Return JSON exactly in this shape:" in original else ""
     return f"""{RULES}
 
 Your previous answer for {task} could not be accepted:
@@ -111,5 +118,7 @@ Your previous answer for {task} could not be accepted:
 Previous answer:
 {previous[:4000]}
 
-Return the corrected answer as ONE valid JSON object in the same shape, fixing every problem listed. Keep only
-statements supported by the images, use only the track IDs and frame numbers given, and keep times inside the window."""
+Return the corrected answer as ONE valid JSON object, fixing every problem listed. Keep only statements supported by
+the images, use only the track IDs given, cite images by their IMAGE NUMBER (the n in "IMG n"), and keep times inside
+the window. Every event must be an OBJECT with all the fields shown, not a sentence.
+{shape}"""

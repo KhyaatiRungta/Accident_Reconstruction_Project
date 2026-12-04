@@ -27,8 +27,9 @@ class _Loose(BaseModel):
 class ClassificationOut(_Loose):
     incident_type: Literal["vehicle_vehicle", "vehicle_vru", "vehicle_object", "single_vehicle", "no_incident", "unclear"]
     confidence: Literal["Strong", "Moderate", "Weak", "Insufficient"]
-    evidence_frame_ids: list[int] = []
+    evidence_images: list[int] = []          # image numbers n ("IMG n"); mapped to frame ids by the code
     reason: str = ""
+    evidence_frame_ids: list[int] = []       # filled from evidence_images after validation
 
 
 class EventOut(_Loose):
@@ -36,7 +37,8 @@ class EventOut(_Loose):
     time_range: tuple[float, float]
     track_ids: list[str] = []
     action: str
-    evidence_frame_ids: list[int] = []
+    evidence_images: list[int] = []
+    evidence_frame_ids: list[int] = []       # filled from evidence_images after validation
     kind: Literal["observation", "interpretation"]
     confidence: Literal["Strong", "Moderate", "Weak", "Insufficient"]
     uncertainty_note: Optional[str] = None
@@ -44,13 +46,13 @@ class EventOut(_Loose):
 
 class BoxOut(_Loose):
     track_id: str
-    frame_id: int
+    image: int
     bbox_2d: tuple[float, float, float, float]
 
 
 class TimelineOut(_Loose):
     time_range: tuple[float, float]
-    events: list[EventOut] = Field(min_length=1)
+    events: list[EventOut] = []               # may be empty (no_incident / unclear); the runner decides
     uncertainty_notes: list[str] = []
     boxes: list[BoxOut] = []
 
@@ -110,19 +112,23 @@ def parse_classification(text: str, pkg: dict) -> tuple[Optional[ClassificationO
     except (ValueError, ValidationError) as e:
         return None, [f"invalid JSON or shape: {str(e)[:300]}. incident_type must be one of {TYPES}, "
                       f"confidence one of {CONFIDENCE}"], []
-    frames = {im["frame_id"] for im in pkg["images"]}
-    errors = [f"frame {f} is not one of the provided frames" for f in out.evidence_frame_ids if f not in frames]
+    by_index = {im["index"]: im["frame_id"] for im in pkg["images"]}
+    errors = [f"image {n} is not one of the provided images 1-{len(by_index)}" for n in out.evidence_images
+              if n not in by_index]
+    out.evidence_frame_ids = [by_index[n] for n in out.evidence_images if n in by_index]
     errors += [f"forbidden content ({h}) in reason" for h in forbidden_hits(out.reason)]
     return out, errors, []
 
 
-def parse_timeline(text: str, pkg: dict, margin: float = 0.25) -> tuple[Optional[TimelineOut], list[str], list[str]]:
+def parse_timeline(text: str, pkg: dict, margin: float = 0.25, require_events: bool = False
+                   ) -> tuple[Optional[TimelineOut], list[str], list[str]]:
     try:
         out = TimelineOut.model_validate(extract_json(text))
     except (ValueError, ValidationError) as e:
         return None, [f"invalid JSON or shape: {str(e)[:400]}"], []
     errors, warnings = [], []
     frames = {im["frame_id"]: im for im in pkg["images"]}
+    by_index = {im["index"]: im for im in pkg["images"]}
     ids = set(pkg["visible_track_ids"]) | {p["id"] for p in pkg["participants"]} | {o["id"] for o in pkg.get("objects", [])}
     w0, w1 = pkg["window"][0] - margin, pkg["window"][1] + margin
     last = 0
@@ -131,9 +137,10 @@ def parse_timeline(text: str, pkg: dict, margin: float = 0.25) -> tuple[Optional
         bad_ids = [t for t in e.track_ids if t not in ids]
         if bad_ids:
             errors.append(f"{tag}: unknown track id(s) {bad_ids}; allowed: {sorted(ids)}")
-        bad_f = [f for f in e.evidence_frame_ids if f not in frames]
-        if bad_f:
-            errors.append(f"{tag}: frame(s) {bad_f} not provided; allowed: {sorted(frames)}")
+        bad_i = [n for n in e.evidence_images if n not in by_index]
+        if bad_i:
+            errors.append(f"{tag}: image(s) {bad_i} not provided; allowed image numbers 1-{len(by_index)}")
+        e.evidence_frame_ids = [by_index[n]["frame_id"] for n in e.evidence_images if n in by_index]
         a, b = e.time_range
         if b < a or a < w0 or b > w1:
             errors.append(f"{tag}: time {e.time_range} outside the window {pkg['window']}")
@@ -142,7 +149,7 @@ def parse_timeline(text: str, pkg: dict, margin: float = 0.25) -> tuple[Optional
         cited_t = [frames[f]["timestamp_seconds"] for f in e.evidence_frame_ids if f in frames]
         if cited_t and not any(a - 0.2 <= t <= b + 0.2 for t in cited_t):
             warnings.append(f"{tag}: none of the cited frames lies in its time range")
-        if e.confidence == "Strong" and not e.evidence_frame_ids:
+        if e.confidence == "Strong" and not e.evidence_images:
             warnings.append(f"{tag}: Strong confidence without evidence frames")
         if e.kind == "observation" and CAUSAL.search(e.action):
             warnings.append(f"{tag}: causal wording in an observation (should be interpretation)")
@@ -152,18 +159,20 @@ def parse_timeline(text: str, pkg: dict, margin: float = 0.25) -> tuple[Optional
     for h in forbidden_hits(" ".join(out.uncertainty_notes)):
         errors.append(f"uncertainty_notes: forbidden content ({h})")
     for bx in out.boxes:
-        im = frames.get(bx.frame_id)
+        im = by_index.get(bx.image)
         if im is None or im["kind"] != "frame":
-            warnings.append(f"box {bx.track_id}@{bx.frame_id}: not a provided full frame")
+            warnings.append(f"box {bx.track_id}@IMG {bx.image}: not a provided full-frame image")
             continue
         tb = im["track_boxes"].get(bx.track_id)
         if tb is None:
-            warnings.append(f"box {bx.track_id}@{bx.frame_id}: that track is not in that frame")
+            warnings.append(f"box {bx.track_id}@IMG {bx.image}: that track is not in that image")
             continue
         W, H = im["image_size"]
         s = im["scale"]
         vb = [bx.bbox_2d[0] / 1000 * W / s, bx.bbox_2d[1] / 1000 * H / s, bx.bbox_2d[2] / 1000 * W / s,
               bx.bbox_2d[3] / 1000 * H / s]
         if _iou(vb, tb) < 0.3:
-            warnings.append(f"box {bx.track_id}@{bx.frame_id}: does not match the track box (IoU {_iou(vb, tb):.2f})")
+            warnings.append(f"box {bx.track_id}@IMG {bx.image}: does not match the track box (IoU {_iou(vb, tb):.2f})")
+    if require_events and not out.events:
+        errors.append("events list is empty, but the incident type needs 3-8 visible events with image numbers")
     return out, errors, warnings

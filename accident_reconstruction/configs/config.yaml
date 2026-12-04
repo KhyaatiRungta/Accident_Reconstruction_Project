@@ -179,8 +179,8 @@ vlm:
   crop_side: 448
   max_new_tokens: 1536
   temperature: 0.0                 # greedy decoding
-  prompt_version: "v1"             # informational; the version in src/accrecon/vlm_prompts.py is what is recorded
-  json_repair_retries: 1
+  prompt_version: "v4"             # informational; the version in src/accrecon/vlm_prompts.py is what is recorded
+  json_repair_retries: 2           # Qwen3-VL-4B often needs a second repair round (Phase 4 run, 2026-12-05)
   backend: colab                   # colab (qwen) | mock
 
 verification:

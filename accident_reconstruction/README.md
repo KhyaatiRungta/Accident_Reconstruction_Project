@@ -11,7 +11,7 @@ Full design: `../PROJECT_CONTEXT.md`. Licences: `docs/LICENSES.md`.
 | 1 | Frames + privacy masking (`docs/PHASE_1_REPORT.md`) | done |
 | 2 | Detection + tracking + trajectories (`docs/PHASE_2_REPORT.md`) | done (participant IDs confirmed) |
 | 3 | Incident candidates (`docs/PHASE_3_REPORT.md`) | done, audited; label corrections + privacy fixes applied; 2 open decisions (`data/labels/LABEL_REVIEW.md`) |
-| 4 | VLM reconstruction (`docs/PHASE_4_REPORT.md`) | built + mock-tested; **awaiting the Colab run** (`notebooks/phase4_qwen_colab.ipynb`) |
+| 4 | VLM reconstruction (`docs/PHASE_4_REPORT.md`) | done (Qwen3-VL-4B on the university GPU server, prompt v4); gate partly met, awaiting owner review |
 | 5–7 | Verification → report/UI → evaluation | not started |
 
 ## Setup (Windows, CPU)

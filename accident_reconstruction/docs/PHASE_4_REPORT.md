@@ -1,6 +1,6 @@
-# Phase 4 report: VLM reconstruction (2026-12-02), BUILT; awaiting the Colab run
+# Phase 4 report: VLM reconstruction (built 2026-12-02, run 2026-12-05 on the university GPU server)
 
-Qwen3-VL-4B needs a GPU, and this laptop has none (15.7 GB RAM, Iris Xe). As the plan foresaw, Phase 4 was **built and smoke-tested locally with a mock model**. The real run happens in a Colab notebook. **No model result exists yet.** Everything below about the "mock" checks the software, not Qwen's quality.
+Qwen3-VL-4B needs a GPU, and this laptop has none (15.7 GB RAM, Iris Xe). Phase 4 was **built and smoke-tested locally with a mock model**, then **run for real on the university GPU server** (see "Real run" below). The sections about the "mock" check the software; the real-run section reports Qwen's quality.
 
 ## What was built
 | Piece | File | What it does |
@@ -38,7 +38,67 @@ Qwen3-VL-4B needs a GPU, and this laptop has none (15.7 GB RAM, Iris Xe). As the
   * the results zip imported, and planted path-traversal and code-overwrite entries were ignored.
 * Phase 2 and Phase 3 still pass all checks on 13/13 clips; Phase 3 scores are unchanged.
 
-## Not done yet: needs the real model (from the user)
+## Real run on the university GPU server (2026-12-05)
+The run used the university GPU server the professor provided, instead of Colab.
+
+### Setup
+| Item | Value |
+|---|---|
+| GPU | NVIDIA Tesla V100-PCIE-32GB, one card. The server has two; the run took the idle one. fp16, because a V100 has no bf16. |
+| Environment | dedicated conda env `accrecon` (Python 3.11, torch 2.14.1+cu126, transformers 5.26.0), isolated from the account's other environment and from user-level packages (`PYTHONNOUSERSITE=1`), no sudo |
+| Model | `Qwen/Qwen3-VL-4B-Instruct` at commit `ebb281e`. Downloaded into a project folder; both weight files verified against the Hub's SHA-256. Runs offline. |
+| Cost | Loads in 19 s; 8.9 GB of GPU memory, peaking at about 11 GB; about 16 s per call. All 12 windows took about 10 min (33 model calls). |
+| Data sent | Phase 4 packages only: masked frames, text and code. No raw video, tracks or mask logs. |
+| Access | Key-based SSH; the password is stored nowhere. The server's login wrapper needs a terminal, so files went over the SSH terminal as checksummed base64. |
+
+### Prompt iterations
+These fixed the **output format**, not the content. Each version and run is archived on the server (`~/accrecon/runs/`).
+
+| Version | Problem seen in the run | Fix |
+|---|---|---|
+| v1 | Qwen cited **image numbers** (`IMG 3`, or `3`) where frame numbers were asked for, so nearly every citation failed validation; every type fell back to "unclear". | v2: cite image numbers; the code maps them to frames. |
+| v2 | Classification worked, but **every timeline was empty** (`"events": []`), which v2 allowed. | v3: incident types must list 3–8 events; an empty list triggers a repair. |
+| v3 | The repair request did not repeat the JSON shape, so Qwen answered with plain sentences. | v4: repair prompts repeat the exact shape; `json_repair_retries` 1 → 2. |
+| **v4** | **Final run (below).** | |
+
+### Results, prompt v4: model performance, not software tests
+Reviewed against the frame-by-frame verified labels (`data/labels/LABEL_REVIEW.md`). This is an **assistant-drafted review**; the owner should confirm it in `outputs/<clip>/phase4/error_sheet.csv`.
+
+| Window | Truth | VLM type | Timeline | Errors found |
+|---|---|---|---|---|
+| 000198 #1 | sedan V9 / motorcyclist P3, contact 1.1–1.6 s, rider down ~2.2 s | **vehicle_vru ✔** | 8 events | **Missed** the contact and the fall. **Wrong:** V11 (the fallen rider and bike) is described as "moving forward". Time ranges cover the whole window (no order information). Duplicate events. |
+| 000264 #1 | motorcycle with 2 riders falls ~1.0–1.5 s | **single_vehicle ✔** | 6 events | The order is right (riding, then on the ground). The fall onset is ~0.3 s late. **Missed** the second rider. **Unsupported certainty:** "Strong" on every event. |
+| 000339 #1 | minibus strikes pedestrian ~1.77 s | **vehicle_vru ✔** | **none** | **Missed:** no events even after 2 repairs. Flagged for manual review. |
+| 000351 #1 | pickup strikes motorcyclist ~5.0–5.1 s | **unclear ✘** | none | **Missed** incident. |
+| 0IPAg #1 | two-vehicle collision ~1.8 s, rollovers 2.0–3.5 s | **vehicle_vehicle ✔** (Strong) | 8 events | The sequence (contact, direction change, deceleration, overturned) is plausible. Contact is placed at 2.17 s, about **0.4 s late**, which matches the CV signal time. Several events **paraphrase the CV hints** rather than describe the scene. |
+| LAPD #4 | pedestrian P1 struck by sedan V13; impact hidden by a freeze; P1 down from 5.41 s | **vehicle_vru ✔** | 7 events | "P1 walks across" ✔. **Wrong:** "P1 moves out of the frame" (she was knocked down). The P2 events ("near the road" ×5) are vague and **miss** that she is lying on the road. ✔ It does **not** claim the contact it couldn't see. |
+| LAPD #1, #3 | camera-motion false candidates | **no_incident ✔** | — | Correct rejections. |
+| 000351 #3 | false candidate (1.3–2.3 s) | **no_incident ✔** | — | Correct rejection. |
+| LAPD #2 | approach before the impact (no contact in the window) | vehicle_vru ✘ | 5 events | Overcall. The events (V13 moving, P1 crossing) are factual. |
+| 000351 #2, #4 | aftermath of the real 000351 event | vehicle_vru (plausible) | #2: none; #4: 6 events | #4: **wrong ID**. It says B5 (the red-shirt rider, who stays upright) was "knocked down"; the fallen rider is B4/V58/V76. |
+
+**Summary (12 windows, 6 of them true incidents):**
+* **Type classification, true windows:** 5/6 correct (000351 → "unclear").
+* **False candidates:** 3 of 3 pure false candidates rejected as no_incident (LAPD #1, #3; 000351 #3). One overcall (LAPD #2).
+* **Timelines:** produced for 4 of the 6 true windows (none for 000339 or 000351). Every kept event cites valid track IDs and images (validator).
+* **Recurring timeline errors:** missed key moments (contact, fall), whole-window time ranges, repetition, two wrong-ID statements, CV-hint paraphrasing, and over-use of "Strong".
+* **Forbidden content** (speed, distance, intent, attention, impairment, fault, injury): **0** in all 33 raw answers.
+* **Box cross-check:** 12 of the boxes Qwen cited don't match their tracks (IoU < 0.3). The conversion was checked: LAPD's P1 box matches its track. So these are the model's weak localization, often placeholder boxes like `[700, 700, 800, 800]`.
+
+**Gate** ("a useful, mostly grounded event sequence; errors understood before polished reporting"): **partly met.**
+* Step 1 (type) is useful, and it rejects false candidates.
+* Step 2 timelines are grounded (valid IDs and images, no forbidden content) but thin: they miss the decisive moments and contain some wrong statements.
+* The errors are understood and listed above.
+
+**Consequence for Phase 5:** VLM statements may only count as weak, unverified evidence, and must be checked against the tracks and signals.
+
+**Options before or with Phase 5 (the owner's decision):**
+1. **Qwen3-VL-8B-Instruct.** The plan allows it as an upgrade, not a comparison. It fits easily on the V100 (about 17 GB in fp16).
+2. A prompt variant **without the CV signal list**, to test whether the paraphrasing hides weaker visual reading.
+3. **Native video input** for the short window.
+4. Accept 4B as is and rely on Phase 5 verification.
+
+## Original plan for the real run (Colab), superseded by the GPU server
 1. Run `notebooks/phase4_qwen_colab.ipynb` on a Colab **T4 GPU** with `outputs/phase4_bundle.zip`, then download `phase4_results.zip`.
 2. Import it locally: `python scripts/run_phase4.py import phase4_results.zip`.
 3. **Error review (the gate):** fill `outputs/<clip>/phase4/error_sheet.csv` for each window. The gate is "a useful, mostly grounded event sequence; errors understood before any polished reporting".

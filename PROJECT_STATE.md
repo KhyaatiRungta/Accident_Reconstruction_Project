@@ -1,7 +1,7 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-05
-**One-line status:** Phases 0–3 are done and audited. Phase 4 (VLM reconstruction) is built and tested with a mock model, and **waits for a GPU run on Google Colab**. A request for GPU access is being sent to the professor.
+**Last updated:** 2026-12-05 (Phase 4 run)
+**One-line status:** Phases 0–4 are done. Phase 4 ran Qwen3-VL-4B on the university GPU server: incident types are useful, timelines are thin, and the gate is partly met. **Waiting for the owner's review and the go-ahead before Phase 5.**
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -51,7 +51,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | 1 Privacy masking | Done | `anonymized_video.mp4`, mask log, residual audit | Masking uses an ensemble: YOLO26m face/plate detector at 960+1600, YuNet, and a head-from-person box (whole box when the person is lying). Each mask is held ±2 frames. **Super resolution is off**, because synthetic pixels must never become evidence. |
 | 2 Detection + tracking | Done | tracks, trajectories, overlay videos, participant IDs | Detection uses yolo11s: yolo11n missed an overturning car, and yolo11m gave the same results at 2.4× the cost. ByteTrack is used for fixed cameras and BoT-SORT for moving ones. Tracks broken at an impact get *suggested* links, never automatic merges. The reviewer **confirmed** the participant ID lists. |
 | 3 Incident candidates | Done and audited | `collision_analysis.json`, evidence frames, evaluation | **Rules, not training.** A candidate needs several independent kinds of evidence; contact alone never counts. Guards cover depth and occlusion, frozen footage, truncated boxes, tiny people and camera motion. A "vanish probe" re-detects people lying on the road. Each guard was added after a specific error, so the scores are a **development fit**. |
-| 4 VLM reconstruction | **Built and mock-tested; real run pending** | evidence packages, prompts v1, validator and repair, Colab notebook, bundle | There is no GPU locally, so the model runs on Colab. The two-step prompt classifies the type first, then asks for a type-specific timeline. Answers are strict JSON, checked for grounding (IDs, frames, times, boxes) and forbidden claims. Bad events are dropped and the reconstruction is flagged for manual review. |
+| 4 VLM reconstruction | **Done (gate partly met)** | 12 windows reconstructed with Qwen3-VL-4B (commit ebb281e) on a V100, prompt **v4**: `reconstruction.json`, transcripts, error sheets | The model runs on the professor's GPU server: the laptop has no GPU, and the server beat Colab. The prompt classifies the type first, then asks for a timeline; JSON is validated and repaired. v1→v4 fixed **format** problems only (image vs frame numbers, empty timelines, the repair prompt shape). |
 | 5–7 | Not started | — | Phase 5: contributing factors and verification. Phase 6: report and Streamlit UI. Phase 7: evaluation. |
 
 **Phase 3 results (12 development clips, labels corrected and approved 2026-12-02):**
@@ -65,12 +65,20 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 * **LAPD is found only at rank 4, as "uncertain":** the camera moves and the impact is hidden by a freeze in the footage.
 * There are no held-out clips.
 
+**Phase 4 results (prompt v4, assistant-drafted review, owner to confirm):**
+* Type correct on 5/6 true incident windows (000351 → unclear). All 3 pure false candidates rejected as no_incident.
+* Timelines exist for 4/6 true windows; none for 000339 and 000351. They miss contact/fall moments, use whole-window times, and include 2 wrong-ID statements and some CV-hint paraphrasing.
+* 0 forbidden claims in 33 answers. 12 cited boxes don't match the tracks (weak localization; the conversion was verified).
+* **Phase 5 must treat VLM statements as weak, unverified evidence.**
+
 **Software health:**
-* 95 tests pass;
+* 97 tests pass;
 * `check_phase2.py` passes 13/13 clips × 17 checks, and `check_phase3.py` passes 13/13 × 15.
 
 ## 4. Next steps (in order)
-1. **Get GPU access.** A mail to the professor asks for Colab Pro or compute units: **NVIDIA L4 (24 GB) preferred, T4 (16 GB) minimum.** Reason: Qwen3-VL-4B in fp16 needs about 9 GB plus memory for 16 images per request; the L4 is 2–3× faster than the T4 and has bf16. The A100 is overkill.
+0. **Now: the owner reviews Phase 4.** Read the results in `docs/PHASE_4_REPORT.md`, optionally confirm `outputs/<clip>/phase4/error_sheet.csv`, and decide on the Phase 4 options (Qwen3-VL-8B, a prompt without CV hints, video input, or accept 4B). **Phase 5 starts only after the go-ahead.**
+   *Steps 1–4 below are DONE (kept for the record).*
+1. **Get GPU access** (done: the professor provided a university GPU server with 2× V100 32 GB). A mail to the professor asks for Colab Pro or compute units: **NVIDIA L4 (24 GB) preferred, T4 (16 GB) minimum.** Reason: Qwen3-VL-4B in fp16 needs about 9 GB plus memory for 16 images per request; the L4 is 2–3× faster than the T4 and has bf16. The A100 is overkill.
 2. **Run Phase 4 on Colab:**
    * open `notebooks/phase4_qwen_colab.ipynb` and set the runtime to L4 or T4;
    * upload `outputs/phase4_bundle.zip` and run all cells (about a 9 GB model download, then 1–3 min per window; 12 windows);
@@ -83,6 +91,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 ## 5. Open decisions (owner's call)
 | Decision | Options | Notes |
 |---|---|---|
+| Phase 4 model / prompt | Qwen3-VL-8B / no-CV-hint prompt / video input / accept 4B | 8B fits on the V100 (~17 GB fp16); the plan allows it as an upgrade. |
 | 000237: second party? | keep `vehicle_object` only / also record a possible vehicle_vehicle contact | A silver car (V16/V33) is at the truck front at ~1.87–2.03 s; contact can't be confirmed. Recorded in that label's `open_question`. |
 | 08PPP (snow skids) | label specific skid events / keep it out of scoring | It is unlabelled and unscored now. |
 | Repo visibility | public now / private | The owner plans to make it private later. Advice: no licence file while it may go private; AGPL-3.0 if it stays public (YOLO is AGPL). Going private later doesn't undo existing clones or forks. |
@@ -122,6 +131,13 @@ python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
 * Phase 1 holds masks ±2 frames, except the per-frame `lying_person_follow` masks (a spill there once hid LAPD's pre-impact frame).
 * Some package installs are blocked by the tool-permission system; the owner may need to run them.
 * For Windows paths in Python, use `C:/...` rather than Git Bash `/c/...` paths.
+* **GPU server** (address and login are kept OUT of git and this file):
+  * login is with an SSH key on the laptop (`~/.ssh/gpu_server`); the password is stored nowhere;
+  * the login wrapper drops you into a container and needs a terminal (`ssh -tt`); `scp`/`sftp` and reverse tunnels don't work, so files go over the terminal as checksummed base64;
+  * the project lives in `~/accrecon` with conda env `accrecon`. Always use `PYTHONNOUSERSITE=1`, otherwise user-level packages leak in;
+  * the model's local copy is `~/accrecon/models/Qwen3-VL-4B-Instruct`; run with `--model-path` and `HF_HUB_OFFLINE=1`;
+  * the Hugging Face "xet" download stalled; the chunked parallel download worked;
+  * the shared account also has another env (`drowsy`) and 85 GB of other models: leave them alone.
 
 ## 9. Change log
 * **2026-11-30:** Plan finalised. Phase 0 done.
@@ -137,4 +153,7 @@ python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
   * Assistant name removed from all files and history.
   * Repo made public; top-level README added.
 * **2026-12-04:** GPU recommendation (L4 preferred, T4 minimum) and a draft request mail to the professor.
-* **2026-12-05:** This state file created.
+* **2026-12-05:**
+  * This state file created.
+  * University GPU server set up (key-based SSH, isolated conda env, model verified by SHA-256).
+  * Phase 4 run with prompts v1→v4 (format fixes); results reviewed; report updated; 97 tests pass.

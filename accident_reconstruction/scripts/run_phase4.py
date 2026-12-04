@@ -57,6 +57,7 @@ if __name__ == "__main__":
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--backend", default="mock", choices=["mock", "qwen"])
     ap.add_argument("--mock-mode", default="grounded", choices=["grounded", "malformed_once", "ungrounded"])
+    ap.add_argument("--model-path", help="local copy of the model (folder with SOURCE.json: repo + commit)")
     a = ap.parse_args()
     cfg = load_config()
 
@@ -71,7 +72,8 @@ if __name__ == "__main__":
         if a.backend == "qwen":
             from accrecon.vlm_backends import QwenBackend
             v = cfg.vlm
-            backend = QwenBackend(v["model_repo"], v.get("revision"), v.get("dtype", "float16"),
+            backend = QwenBackend(a.model_path or v["model_repo"], None if a.model_path else v.get("revision"),
+                                  v.get("dtype", "float16"),
                                   int(v.get("max_new_tokens", 1536)), bool(v.get("load_in_4bit", False)))
         else:
             from accrecon.vlm_backends import MockBackend

@@ -28,7 +28,7 @@ def _pkg(frozen=()):
 
 def _timeline(**kw):
     ev = {"order": 1, "time_range": [1.2, 1.4], "track_ids": ["V9", "P3"], "action": "V9 appears to reach P3",
-          "evidence_frame_ids": [35], "kind": "observation", "confidence": "Moderate", "uncertainty_note": None}
+          "evidence_images": [3], "kind": "observation", "confidence": "Moderate", "uncertainty_note": None}
     ev.update(kw)
     return json.dumps({"time_range": [0.8, 2.4], "events": [ev], "uncertainty_notes": []})
 
@@ -60,7 +60,7 @@ def test_grounded_timeline_passes():
 
 @pytest.mark.parametrize("kw,needle", [
     ({"track_ids": ["V999"]}, "unknown track id"),
-    ({"evidence_frame_ids": [36]}, "not provided"),
+    ({"evidence_images": [9]}, "not provided"),
     ({"time_range": [3.5, 3.9]}, "outside the window"),
     ({"action": "V9 hits P3 at 50 km/h"}, "forbidden content (speed_in_units)"),
     ({"uncertainty_note": "P3 is probably injured"}, "forbidden content (injury)"),
@@ -73,7 +73,7 @@ def test_grounding_errors(kw, needle):
 def test_grounding_warnings():
     _, e, w = parse_timeline(_timeline(action="V9 stops because P3 is in front"), _pkg())
     assert not e and any("causal wording" in x for x in w)
-    _, e, w = parse_timeline(_timeline(evidence_frame_ids=[60]), _pkg())       # cited frame outside its time range
+    _, e, w = parse_timeline(_timeline(evidence_images=[6]), _pkg())           # cited image (frame 60) outside its time range
     assert any("none of the cited frames" in x for x in w)
 
 
@@ -81,16 +81,16 @@ def test_cited_boxes_are_cross_checked_against_tracks():
     pkg = _pkg()
     good = json.loads(_timeline())
     # V9 track box (100,100,300,200) in an image scaled 0.5 to 500x250 -> 0-1000 coords (100,200,300,400)
-    good["boxes"] = [{"track_id": "V9", "frame_id": 35, "bbox_2d": [100, 200, 300, 400]}]
+    good["boxes"] = [{"track_id": "V9", "image": 3, "bbox_2d": [100, 200, 300, 400]}]
     _, _, w = parse_timeline(json.dumps(good), pkg)
     assert not any("box" in x for x in w)
-    good["boxes"] = [{"track_id": "V9", "frame_id": 35, "bbox_2d": [700, 700, 900, 900]}]
+    good["boxes"] = [{"track_id": "V9", "image": 3, "bbox_2d": [700, 700, 900, 900]}]
     _, _, w = parse_timeline(json.dumps(good), pkg)
     assert any("does not match the track box" in x for x in w)
 
 
 def test_classification_validation():
-    out, e, _ = parse_classification('{"incident_type": "vehicle_vru", "confidence": "Weak", "evidence_frame_ids": [35], '
+    out, e, _ = parse_classification('{"incident_type": "vehicle_vru", "confidence": "Weak", "evidence_images": [3], '
                                      '"reason": "appears to touch"}', _pkg())
     assert out.incident_type == "vehicle_vru" and not e
     out, e, _ = parse_classification('{"incident_type": "crash", "confidence": "Weak"}', _pkg())
@@ -123,7 +123,7 @@ def _write_pkg(tmp_path, pkg):
     return d
 
 
-CLS = '{"incident_type": "vehicle_vru", "confidence": "Moderate", "evidence_frame_ids": [35], "reason": "seems to touch"}'
+CLS = '{"incident_type": "vehicle_vru", "confidence": "Moderate", "evidence_images": [3], "reason": "seems to touch"}'
 
 
 def test_repair_loop_fixes_an_ungrounded_answer(tmp_path):
@@ -133,6 +133,7 @@ def test_repair_loop_fixes_an_ungrounded_answer(tmp_path):
     rec, rep = reconstruct_package(d, load_config(), b, log=lambda m: None)
     assert len(rec.events) == 1 and rec.validation_issues == [] and rep["calls"] == 3
     assert any("unknown track id" in p for t, p in b.prompts if t == "repair1_timeline")   # errors fed back
+    assert any("Return JSON exactly in this shape" in p for t, p in b.prompts if t == "repair1_timeline")  # shape repeated
 
 
 def test_unrepaired_bad_event_is_dropped_and_flagged(tmp_path):
@@ -142,7 +143,7 @@ def test_unrepaired_bad_event_is_dropped_and_flagged(tmp_path):
     two = json.loads(_timeline())
     two["events"].append({**two["events"][0], "order": 2, "action": "the driver was distracted"})
     bad = json.dumps(two)
-    b = _Scripted({"classify": [CLS], "timeline": [bad], "repair1_timeline": [bad]})
+    b = _Scripted({"classify": [CLS], "timeline": [bad], "repair1_timeline": [bad], "repair2_timeline": [bad]})
     rec, rep = reconstruct_package(d, load_config(), b, log=lambda m: None)
     assert [e.order for e in rec.events] == [1] and rep["events_dropped"] == 1
     assert rec.requires_manual_review and any("attention" in i for i in rec.validation_issues)
@@ -199,3 +200,26 @@ def test_build_and_run_phase4_end_to_end_on_synthetic(sample_clip, tmp_path):
     assert again.reconstructions[0].backend == "mock" and rs.reconstructions[0].events
     for f in ("validation.json", "error_sheet.csv", "transcripts/rank1.json"):
         assert (out / "phase4" / f).exists()
+
+
+def test_image_numbers_are_mapped_to_frame_ids():
+    out, errors, _ = parse_timeline(_timeline(evidence_images=[3, 4]), _pkg())
+    assert not errors and out.events[0].evidence_frame_ids == [35, 40]
+    cls, e, _ = parse_classification('{"incident_type": "vehicle_vru", "confidence": "Weak", "evidence_images": [1, 6]}', _pkg())
+    assert not e and cls.evidence_frame_ids == [20, 60]
+    _, e, _ = parse_classification('{"incident_type": "vehicle_vru", "confidence": "Weak", "evidence_images": [7]}', _pkg())
+    assert any("image 7" in x for x in e)
+
+
+def test_empty_timeline_is_fine_for_no_incident_but_flagged_for_an_incident(tmp_path):
+    from accrecon.phase4 import reconstruct_package
+    empty = json.dumps({"time_range": [0.8, 2.4], "events": [], "uncertainty_notes": ["no contact visible"]})
+    d = _write_pkg(tmp_path, _pkg())
+    rec, _ = reconstruct_package(d, load_config(), _Scripted({"classify": [CLS.replace("vehicle_vru", "no_incident")],
+                                                               "timeline": [empty]}), log=lambda m: None)
+    assert rec.events == [] and not any("no events" in i for i in rec.validation_issues)
+    d2 = _write_pkg(tmp_path / "b", _pkg())
+    b2 = _Scripted({"classify": [CLS], "timeline": [empty], "repair1_timeline": [empty], "repair2_timeline": [empty]})
+    rec2, _ = reconstruct_package(d2, load_config(), b2, log=lambda m: None)
+    assert any("events list is empty" in p for t, p in b2.prompts if t == "repair1_timeline")   # repair asked
+    assert any("no events" in i for i in rec2.validation_issues) and rec2.requires_manual_review

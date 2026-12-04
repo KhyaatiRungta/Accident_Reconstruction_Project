@@ -25,7 +25,7 @@ class MockBackend:
             return '{"incident_type": "vehicle_vru", "confidence": '            # truncated JSON
         if task.endswith("classify"):
             return json.dumps({"incident_type": pkg["rule_incident_type"], "confidence": "Weak",
-                               "evidence_frame_ids": [pkg["images"][0]["frame_id"]],
+                               "evidence_images": [pkg["images"][0]["index"]],
                                "reason": "Mock answer copied from the CV proposal (not a model judgement)."})
         frames = [im for im in pkg["images"] if im["kind"] == "frame"]
         parts = [p["id"] for p in pkg["participants"]] or pkg["visible_track_ids"][:1]
@@ -36,7 +36,7 @@ class MockBackend:
             near = min(frames, key=lambda im: abs(im["timestamp_seconds"] - s["timestamp_seconds"]))
             t = near["timestamp_seconds"]
             events.append({"order": i, "time_range": [t, t], "track_ids": [x for x in s["track_ids"] if x in parts] or parts[:1],
-                           "action": f"Mock event restating a CV signal: {s['meaning']}", "evidence_frame_ids": [near["frame_id"]],
+                           "action": f"Mock event restating a CV signal: {s['meaning']}", "evidence_images": [near["index"]],
                            "kind": "observation", "confidence": "Weak", "uncertainty_note": "mock output, not a model result"})
         if self.mode == "ungrounded" and not task.startswith("repair"):
             events[0]["track_ids"] = ["V999"]
@@ -46,7 +46,7 @@ class MockBackend:
         for tid, b in list(f0["track_boxes"].items())[:1]:
             W, H = f0["image_size"]
             s = f0["scale"]
-            boxes.append({"track_id": tid, "frame_id": f0["frame_id"],
+            boxes.append({"track_id": tid, "image": f0["index"],
                           "bbox_2d": [round(b[0] * s / W * 1000), round(b[1] * s / H * 1000),
                                       round(b[2] * s / W * 1000), round(b[3] * s / H * 1000)]})
         return json.dumps({"time_range": pkg["window"], "events": events,
@@ -61,16 +61,22 @@ class QwenBackend:
                  load_in_4bit: bool = False):
         import torch
         from transformers import AutoModelForImageTextToText, AutoProcessor
-        kw = {"device_map": "auto", "revision": revision}
+        # one GPU only ({"": 0} = the first visible GPU; choose it with CUDA_VISIBLE_DEVICES on a shared server)
+        kw = {"device_map": {"": 0} if torch.cuda.is_available() else "cpu", "revision": revision}
         if load_in_4bit:
             from transformers import BitsAndBytesConfig
             kw["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16)
         else:
-            kw["torch_dtype"] = getattr(torch, dtype)
+            kw["dtype"] = getattr(torch, dtype)          # 'dtype' (transformers >= 4.56; 'torch_dtype' is gone in 5.x)
         self.model = AutoModelForImageTextToText.from_pretrained(model_repo, **kw)
         self.processor = AutoProcessor.from_pretrained(model_repo, revision=revision)
-        self.model_repo, self.max_new_tokens = model_repo, max_new_tokens
-        self.model_revision = revision or _resolve_revision(model_repo)
+        self.max_new_tokens = max_new_tokens
+        src = Path(model_repo) / "SOURCE.json"           # local copy: record the real repo + pinned commit
+        if src.exists():
+            meta = json.loads(src.read_text())
+            self.model_repo, self.model_revision = meta["repo"], meta["revision"]
+        else:
+            self.model_repo, self.model_revision = model_repo, revision or _resolve_revision(model_repo)
 
     def generate(self, images: list[Path], prompt: str, pkg: dict, task: str) -> str:
         import torch

@@ -33,7 +33,7 @@ def _ask(backend, images, prompt, pkg, task, parse, retries, transcript):
     for k in range(retries):
         if parsed is not None and not errors:
             break
-        rp = repair_prompt(raw, errors, task)
+        rp = repair_prompt(raw, errors, task, prompt)
         raw = backend.generate(images, rp, pkg, f"repair{k + 1}_{task}")
         p2, e2, w2 = parse(raw, pkg)
         transcript.append({"task": f"repair{k + 1}_{task}", "prompt": rp, "answer": raw, "errors": e2, "warnings": w2})
@@ -50,8 +50,12 @@ def reconstruct_package(pkg_dir: Path, cfg: PipelineConfig, backend, log=print) 
     cls, c_err, c_warn = _ask(backend, images, classify_prompt(pkg), pkg, "classify", parse_classification, retries, transcript)
     vlm_type = cls.incident_type if cls is not None and not c_err else "unclear"
     ttype = vlm_type if vlm_type in TYPE_FOCUS else "unclear"
-    tl, t_err, t_warn = _ask(backend, images, timeline_prompt(pkg, ttype), pkg, "timeline", parse_timeline, retries, transcript)
+    need = ttype not in ("no_incident", "unclear")
+    tl, t_err, t_warn = _ask(backend, images, timeline_prompt(pkg, ttype), pkg, "timeline",
+                             lambda raw, p: parse_timeline(raw, p, require_events=need), retries, transcript)
     issues = [f"classify: {e}" for e in c_err] + [f"timeline: {e}" for e in t_err]
+    if tl is not None and not tl.events and vlm_type not in ("no_incident", "unclear"):
+        issues.append(f"timeline: no events although the type is {vlm_type}")
     events = []
     if tl is not None:
         for e in tl.events:

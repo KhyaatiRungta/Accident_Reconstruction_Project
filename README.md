@@ -23,7 +23,7 @@ flowchart LR
 | 1 | Frame index, face and plate masking (detector ensemble, temporal hold, residual audit) | Done |
 | 2 | YOLO detection, ByteTrack / BoT-SORT tracking, trajectories, track-break link suggestions, reviewer-confirmed participant IDs | Done |
 | 3 | Rule-based incident candidates from image-space motion, shape and contact signals, with guards against occlusion, frozen footage and camera motion | Done and audited |
-| 4 | Evidence packages, two-step Qwen3-VL prompting, JSON validation with grounding checks and repair | Built and tested with a mock model; **real GPU run pending** |
+| 4 | Evidence packages, two-step Qwen3-VL prompting, JSON validation with grounding checks and repair | Done: run with Qwen3-VL-4B on a V100. Types are useful; timelines are thin (see the Phase 4 report). |
 | 5–7 | Contributing factors with verification, report and Streamlit UI, evaluation | Not started |
 
 ## Results so far (development clips)
@@ -75,7 +75,7 @@ python scripts/run_phase4.py build --all      # evidence packages + preview of w
 python scripts/run_phase4.py bundle           # zip for the Colab GPU run
 ```
 
-Weights go in the folder set by `models.weights_dir` in the config. The YOLO detection weights download automatically. The face/plate detector (`yolo26m_face_lp.pt`) and YuNet face model have to be downloaded from the releases listed in `docs/LICENSES.md`. `scripts/env_check.py` checks the Python and OpenCV setup. For Phase 4, open `notebooks/phase4_qwen_colab.ipynb` in Google Colab on a T4 GPU, upload the bundle, and import the results:
+Weights go in the folder set by `models.weights_dir` in the config. The YOLO detection weights download automatically. The face/plate detector (`yolo26m_face_lp.pt`) and YuNet face model have to be downloaded from the releases listed in `docs/LICENSES.md`. `scripts/env_check.py` checks the Python and OpenCV setup. For Phase 4 you need a GPU with at least 16 GB: run `scripts/run_phase4.py run --all --backend qwen` there (optionally `--model-path` for a local copy of the model), or use `notebooks/phase4_qwen_colab.ipynb` on Colab, then import the results:
 `python scripts/run_phase4.py import phase4_results.zip`
 
 ## Privacy and ethics
