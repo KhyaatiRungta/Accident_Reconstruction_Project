@@ -207,3 +207,45 @@ def test_write_links_keeps_confirmed_reviewer_file(sample_clip, tmp_path):
     assert info["participant_ids_status"] == "confirmed"
     cont = json.loads((out / "phase2" / "chain_continuity.json").read_text())
     assert cont[0]["ids"] == ["V1"] and cont[0]["coverage"] >= 0.9
+
+
+# ------------------------------------------------------------------ detection options (recall work, Phase 7)
+def test_inference_size_upscale_and_tiles():
+    from accrecon.tracking import inference_size, tile_origins
+    assert inference_size((1280, 720), 1280) == 1280            # default: never past native
+    assert inference_size((320, 240), 1280) == 640               # at least 640
+    assert inference_size((1280, 720), 2560, upscale=2) == 2560  # upscale, capped by imgsz
+    assert inference_size((1920, 1080), 1280, upscale=2) == 1280
+    assert tile_origins(1280, 640, 0.2) == [0, 512, 640]         # overlapping, last tile flush with the border
+    assert tile_origins(500, 640, 0.2) == [0]
+
+
+def test_sliced_predict_maps_tile_boxes_and_drops_cut_ones():
+    import numpy as np
+    from accrecon.tracking import sliced_predict
+
+    class _T:
+        def __init__(self, a):
+            self.a = np.asarray(a, float)
+
+        def numpy(self):
+            return self.a
+
+    class _Model:
+        """Full frame (1280x640): one large car. Each 640x640 tile: one small object in its middle, and one box cut by
+        the tile's right border (an object the neighbouring tile or the full frame sees whole)."""
+        def predict(self, img, **kw):
+            h, w = img.shape[:2]
+            if w == 1280:
+                b = [[100, 100, 400, 300]]; c = [0.9]; k = [2]
+            else:
+                b = [[300, 300, 320, 330], [600, 100, 640, 160]]; c = [0.6, 0.7]; k = [3, 2]
+            return [type("R", (), {"boxes": type("B", (), {"xyxy": _T(b), "conf": _T(c), "cls": _T(k)})()})()]
+
+    img = np.zeros((640, 1280, 3), np.uint8)
+    xyxy, conf, cls = sliced_predict(_Model(), img, 1280, 0.1, [2, 3], "cpu", 640, 0.2, 2.0)
+    boxes = {tuple(map(float, b)) for b in xyxy}
+    assert (100.0, 100.0, 400.0, 300.0) in boxes                 # full-frame box kept
+    assert (300.0, 300.0, 320.0, 330.0) in boxes                 # tile at x0=0
+    assert (812.0, 300.0, 832.0, 330.0) in boxes                 # tile at x0=512, mapped back
+    assert all(b[2] != 640.0 for b in boxes)                     # the cut box at the inner border of tile 0 dropped

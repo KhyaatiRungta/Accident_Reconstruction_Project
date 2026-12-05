@@ -1,6 +1,6 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-05 (Phase 7: recall work and a fresh held-out set)
+**Last updated:** 2026-12-06 (Phase 7: detection on the GPU server)
 **One-line status:** All phases (0–7) are done.
 * Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
 * Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
@@ -9,8 +9,12 @@
 * Phase 7 evaluates every stage per incident type, runs 5 held-out clips, pins the setup, and passes its gate: the known-clip demo runs from a clean setup and reproduces the expected result.
 * **Held-out incident clips: Phase 3 found 0/3, then 1/6 on a fresh set.** The first 3 CADP clips missed, so the owner approved recall work and they became development clips. The contact rule now pairs two two-wheelers. Then 6 fresh CADP clips were frozen and run: 1/6 found and verified (000854); the 5 misses abstain.
 * The bottleneck is **detection and tracking of the struck road user** (mostly a fast or small motorcycle), not the rules.
+* **Detection on the GPU server** (owner go-ahead):
+  * Phases 1–3 now also run on the V100 server, with identical results; masking is about 24× faster.
+  * Larger models, upscaling and tiling detect more objects; yolo11x detects 15/18 labelled road users vs 12/18. But all of them make the **whole pipeline worse** (development 4/10 vs 6/10, with new false alarms), because the Phase 3 rules are tuned to yolo11s.
+  * **The configuration is unchanged.** A stronger detector needs re-tuned rules and more development data.
 
-**Next: the owner reviews Phase 7** (labels, exclusions) and decides the next recall step (see *Next steps*).
+**Next: the owner decides the next recall step** (re-tune Phase 3 for a stronger detector with more data, or a VLM screening fallback; see *Next steps*).
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -49,6 +53,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Colab upload bundle | `accident_reconstruction/outputs/phase4_bundle.zip` (10.8 MB) | **no** |
 | Archived Phase 4 runs (4B v4, 8B v4, 8B v5) + 4B-based Phase 5 results | `accident_reconstruction/outputs/_phase4_archive/` (server: `~/accrecon/runs/`) | **no** |
 | Python environment | `~/venvs/accrecon` (Python 3.12, CPU), kept outside OneDrive on purpose | no |
+| GPU environment (Phases 1–3) | server: conda env `accrecon-cv` (Python 3.12, torch 2.14.1+cu126, headless OpenCV), repo clone in `~/accrecon/cv/repo`, weights in `~/accrecon/cv/weights`, the raw clips in that repo's `data/raw` (project use only), experiments in `outputs/_exp_detection/` and `~/accrecon/cv/v_*` | no |
 | Model weights | `~/venvs/weights` (yolo11n/s/m, yolo26m_face_lp, YuNet, yolov8s-worldv2, CLIP) | no |
 | GitHub | https://github.com/KhyaatiRungta/Accident_Reconstruction_Project (currently **public**; the owner plans to make it private later) | — |
 
@@ -130,7 +135,10 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 0. **Now: the owner reviews Phase 7.**
    * Read `docs/PHASE_7_REPORT.md` and `docs/PHASE_7_METRICS.md`.
    * Confirm the Phase 7 labels: `data/labels/commons_*.yaml`, `cadp_000309/000222/000246.yaml`, the six fresh `cadp_000106/000157/000327/000344/000548/000854.yaml`; the exclusions (000087, 000752, 001228); the Phase 7 rows of `data/labels/phase4_review.yaml`.
-1. **Candidate recall on new footage** (fresh held-out 1/6; most important gap). The bottleneck is detection and tracking of small and fast road users, especially motorcycles. Options: a better two-wheeler detector, SAHI tiling, tracking through occlusion; and/or a VLM screening fallback when Phase 3 finds nothing (VLM-only windows go to review). The six fresh clips are now known too, so measuring the next change needs another fresh held-out set. Needs the owner's decision.
+1. **Candidate recall on new footage** (fresh held-out 1/6; most important gap). Tried: GPU detection with larger models, upscaling and tiling. They detect more objects but make the pipeline worse with the current rules (Phase 7 report, *Detection on the GPU server*). Options:
+   * (a) more development clips (masking now takes minutes on the GPU), then re-tune Phase 3 for yolo11x;
+   * (b) a VLM screening fallback when Phase 3 finds nothing (VLM-only windows always go to review).
+   Either way, measure on another freshly frozen held-out set. Needs the owner's decision.
 2. Phase 3 in dense two-wheeler traffic, small-object detection (SAHI), moving-camera compensation: measure only on held-out clips.
 3. Optional VLM experiments: a prompt without CV hints; native video input.
 4. Reviewer actions in the app; authentication before anything is shared; a small user study.
@@ -144,7 +152,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Phase 4 further experiments | no-CV-hint prompt / video input / none | The 8B upgrade is done and adopted (owner approved trying 8B on 2026-12-05). |
 | 000237: second party? | keep `vehicle_object` only / also record a possible vehicle_vehicle contact | A silver car (V16/V33) is at the truck front at ~1.87–2.03 s; contact can't be confirmed. Recorded in that label's `open_question`. |
 | 08PPP (snow skids) | label specific skid events / keep it out of scoring | It is unlabelled and unscored now. |
-| Next recall step | better detection and tracking of small and fast road users / VLM screening fallback / both / stop here | Fresh held-out recall is 1/6; rule changes alone can't recover untracked road users. |
+| Next recall step | re-tune Phase 3 for yolo11x with more development data / VLM screening fallback / both / stop here | Fresh held-out recall is 1/6; a stronger detector alone makes the pipeline worse (development 6/10 → 4/10). |
 | Ultralytics usage sync | leave on / `yolo settings sync=False` | Ultralytics sends anonymous usage events by default; a machine setting, not changed. |
 | Repo visibility | public now / private | The owner plans to make it private later. Advice: no licence file while it may go private; AGPL-3.0 if it stays public (YOLO is AGPL). Going private later doesn't undo existing clones or forks. |
 | Windows username in docs | leave / make paths generic | 2 files (e.g. `accident_reconstruction/README.md`) contain local `C:\Users\...` paths. |
@@ -170,7 +178,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 ## 7. How to check the project quickly
 From `accident_reconstruction/`, with the venv:
 ```
-python -m pytest -q                  # expect 177 passed
+python -m pytest -q                  # expect 179 passed
 python scripts/check_phase2.py       # expect 24/24 clips pass all 17 checks
 python scripts/check_phase3.py       # expect 24/24 clips pass all 15 checks
 python scripts/check_phase4.py       # expect 24/24 clips pass all 14 checks
@@ -196,6 +204,7 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
 * For Windows paths in Python, use `C:/...` rather than Git Bash `/c/...` paths.
 * **Held-out labels:** write them before Phase 2 with road users as `participant_boxes` (a box in one frame), commit, then run `map_participants.py` once after Phase 2. Never write a frozen file in Python text mode on Windows: it turns LF into CRLF and breaks the hash (the script now uses bytes).
 * `vet_clips.py --preview` rewrites every clip's `input_metadata.json`; regenerate any report it marks out of date (`run_phase6.py --clip-id …`).
+* **GPU server, Phases 1–3:** use env `accrecon-cv` with `PYTHONNOUSERSITE=1 ACCRECON_WEIGHTS_DIR=~/accrecon/cv/weights ACCRECON_DEVICE=cuda:0 YOLO_OFFLINE=1`, and pick a free GPU with `CUDA_VISIBLE_DEVICES`. torch must be a CUDA 12.x build: CUDA 13 does not support the V100. Long jobs go through `setsid nohup`; a blocking remote call longer than about 20 minutes times out.
 * `run_phase3.py --all` rewrites every `collision_analysis.json`, so all reports become out of date: rerun `run_phase5.py --all` and `run_phase6.py --all` afterwards.
 * CADP thumbnails for choosing clips: list a folder with `drive.google.com/embeddedfolderview?id=<folder id>`, download one file with `drive.usercontent.google.com/download?id=<file id>&export=download&confirm=t` (about 1 frame per second; retry empty listings).
 * **GPU server** (address and login are kept OUT of git and this file):
@@ -278,3 +287,9 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
     * 6 fresh CADP held-out clips chosen by footage-only rules, labels committed first (`79b8ce9`); 000752 and 001228 excluded before any run;
     * **Phase 3 found 1/6** (000854, verified and reported correctly); the 5 misses abstain; the bottleneck is detection and tracking of the struck road user;
     * Phases 5–6 regenerated for all clips (content identical); 177 tests pass.
+* **2026-12-06:**
+  * **Detection on the GPU server** (owner go-ahead):
+    * env `accrecon-cv` set up; Phases 1–3 reproduce the laptop exactly; masking about 24× faster;
+    * new options, off by default: `ACCRECON_DEVICE`, `detection.upscale`, tiled detection (`detection.sahi`);
+    * `scripts/exp_detection.py`; yolo11n/m/l/x pinned in `fetch_assets.py`.
+  * 10 detector settings compared; yolo11x and tiling compared end to end. All are worse end to end with the current rules, so the configuration is unchanged. 179 tests pass.

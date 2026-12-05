@@ -168,6 +168,71 @@ bottleneck is detection and tracking of small or fast road users, especially two
 candidate stage finds about 1 incident in 6, the later stages keep what it finds correct, and when nothing is found
 the report abstains.
 
+## Detection on the GPU server (owner go-ahead, 2026-12-05 night)
+The recall work showed that the struck road user is often not detected or tracked. So the next step was to move
+Phases 1–2 to the university GPU server and test stronger detection settings.
+
+**Setup.** A separate conda environment (`accrecon-cv`, Python 3.12) next to the VLM environment:
+* packages from `requirements-lock.txt`, except torch, torchvision and OpenCV: **torch 2.14.1+cu126** (no torch 2.15
+  build supports the server's V100 GPUs; the 2.15 CUDA 13 build failed with "no kernel image"), torchvision
+  0.29.1+cu126, and `opencv-python-headless` 5.1.0.95;
+* the repository cloned from GitHub, the weights fetched by `fetch_assets.py` with hash checks;
+* `ACCRECON_DEVICE=cuda:0` runs the YOLO models on the GPU (new override, like `ACCRECON_WEIGHTS_DIR`).
+
+**Data handling:** Phase 2 detects on the original frames, so the raw clips (dev, held-out, UA-DETRAC; 296 MB) were
+uploaded to the project folder on the server, checksum-verified. They are used only there, for this project, and
+never shared (CADP: research use, no redistribution).
+
+**Step 1, the same results on the GPU:**
+* Phase 1 masking: all 23 clips in about 18 minutes, against several hours on the laptop CPU (LAPD: **168 s** vs
+  3,983 s, about **24× faster**).
+* Every clip has exactly the same number of masks per detector. The full LAPD mask log matches box for box (1,878
+  of 1,878, 0.0 px difference).
+* Phases 2–3 with the unchanged settings: UA-DETRAC detection and tracking scores identical to the laptop's, and the
+  **same Phase 3 candidates on every clip** (development 6/10, fresh held-out 1/6).
+
+**Step 2, detector settings.** New, all **off by default**, so the laptop's results are unchanged:
+* `detection.upscale` runs the detector above the clip's native resolution;
+* `detection.sahi` is tiled detection (`tracking.sliced_predict`): the full frame plus overlapping 640 px tiles run
+  at 2×, merged; boxes cut by an inner tile border are dropped;
+* larger YOLO11 models (m, l, x), now pinned in `fetch_assets.py`.
+
+`scripts/exp_detection.py` scores each setting on detection alone: UA-DETRAC (2 clips) and coverage of the **18
+frozen participant boxes** (is the labelled road user detected or tracked in its frame?).
+
+| Setting | UA-DETRAC recall | small (< 40 px) | precision | IDF1 | labelled road users detected / tracked | s per frame (V100) |
+|---|---|---|---|---|---|---|
+| **yolo11s (current)** | 0.63 / 0.87 | 0.41 / 0.65 | 0.76 / 0.75 | 0.69 / 0.78 | 12/18 / 10/18 | 0.014 |
+| lower thresholds for two-wheelers and people | identical | | | | 12/18 / 10/18 | 0.014 |
+| 2× resolution | 0.71 / 0.93 | 0.57 / 0.89 | 0.68 / 0.67 | 0.66 / 0.71 | 8/18 / 10/18 | 0.049 |
+| tiled (SAHI) | 0.74 / 0.95 | 0.59 / 0.88 | 0.65 / 0.64 | 0.63 / 0.68 | 12/18 / 11/18 | 0.092 |
+| yolo11m | 0.58 / 0.88 | 0.34 / 0.68 | 0.74 / 0.74 | 0.66 / 0.76 | 12/18 / 10/18 | 0.023 |
+| yolo11m, 2× | 0.72 / 0.91 | 0.58 / 0.86 | 0.67 / 0.68 | 0.67 / 0.73 | 6/18 / 8/18 | 0.071 |
+| yolo11l | 0.62 / 0.89 | 0.41 / 0.75 | 0.75 / 0.75 | 0.70 / 0.81 | 11/18 / 11/18 | 0.026 |
+| **yolo11x** | 0.62 / 0.89 | 0.41 / 0.70 | 0.72 / 0.72 | 0.67 / 0.80 | **15/18 / 12/18** | 0.044 |
+| yolo11x, 2× | 0.75 / 0.93 | 0.63 / 0.89 | 0.58 / 0.53 | 0.60 / 0.61 | 9/18 / 9/18 | 0.137 |
+| yolo11x, tiled | 0.76 / 0.95 | 0.63 / 0.89 | 0.57 / 0.52 | 0.59 / 0.63 | 15/18 / 13/18 | 0.362 |
+
+Higher resolution and tiling find more small, distant vehicles, but with lower precision. Upscaling also *loses*
+some of the close, large road users. yolo11x is the best single change for the road users that matter.
+
+**Step 3, the whole pipeline** (Phases 2–3 on all 23 clips, each setting in its own copy of the project):
+
+| | yolo11s (current) | yolo11x | yolo11s, tiled |
+|---|---|---|---|
+| Development incidents found (10) | **6** | 4 (0IPAg lost; 000351 and LAPD found only as wrong windows) | 4 |
+| Development false alarms (4 UA-DETRAC clips) | **0** | 1 (39361) | 2 (39501, 39361) |
+| Fresh held-out found (6) | 1 (000854) | 1 (000106, typed single_vehicle; 000854 lost) | 1 (000854) |
+| Chiang Mai false windows | 2 | 3 | 4+ |
+
+**Conclusion:** no detector setting improves the pipeline. Each one finds more objects, but the Phase 3 rules were
+tuned on yolo11s output (its box jitter, class choices and track breaks). With a different detector they miss some
+crashes they found before and fire on normal traffic. A stronger detector only helps together with re-tuning Phase 3,
+which needs more development data to avoid fitting 16 clips. **The configuration stays as it was (yolo11s, native
+resolution, no tiling).** What is gained: the GPU path (masking about 24× faster, identical results), the detection
+options and the comparison script for later work, and `yolo11n.pt` (the Phase 1 person detector) now pinned in
+`fetch_assets.py`. Before, Ultralytics downloaded it silently, unpinned.
+
 ## Results (full tables in [`PHASE_7_METRICS.md`](PHASE_7_METRICS.md))
 **End to end** (development: 14 scored clips, including the 3 clips moved from held-out; held-out: the 6 fresh
 clips and the 2 normal-traffic clips):
@@ -267,6 +332,9 @@ These are one to five clips per type, so they are descriptive only.
 | 17 | Re-running Phase 0 vetting marked two held-out reports as out of date | `vet_clips.py --preview` rewrites every clip's `input_metadata.json` (the held-out notes text had changed) | Those two reports regenerated; content identical apart from metadata and time stamp (checked). Note: run vetting before reports, or regenerate them after |
 | 18 | **Two two-wheelers were never checked for contact** (found on 000246) | The contact rule required a car, bus or truck in every pair | `vehicle_vru.two_wheeler_pairs`: two-wheeler pairs use the vehicle–vehicle geometry; no candidate changed on any existing clip; 2 tests |
 | 19 | Re-running Phase 3 on every clip marked all reports as out of date | Phase 6 records a hash of `collision_analysis.json`, which the re-run rewrote (same candidates) | Phases 5–6 regenerated for every clip; verification, factors and reports identical in content (checked), all 25 reports pass |
+| 20 | `yolo11n.pt` (Phase 1 person detector) was not pinned | `fetch_assets.py` listed 5 weight files; Ultralytics fetched the 6th by itself | Pinned (URL + SHA-256; the laptop copy matches), with yolo11m/l/x |
+| 21 | The CUDA 13 torch build cannot run on the V100 server | CUDA 13 dropped Volta GPUs; no torch 2.15 build for CUDA 12.6 exists | torch 2.14.1+cu126 in the GPU environment (documented); results identical to the laptop's |
+| 22 | GPU tensors in detection | `.numpy()` on CUDA tensors fails | converted on the CPU first (`tracking._predict`) |
 
 The app also gained deep links (`?clip=…`, `?page=…`), and the Jobs page links each finished job to its review page.
 
@@ -281,7 +349,8 @@ The app also gained deep links (`?clip=…`, `?page=…`), and the Jobs page lin
   * the participant mapping (best IoU, unmapped below 0.3, frozen bytes kept, never mapped twice).
 * **2 new Phase 3 tests** (recall work): two colliding motorcycles give a contact and a vehicle_vru candidate (and
   none with the switch off); two motorcycles riding side by side give no candidate.
-* **Full suite: 177 passed.** In the clean setup (before the held-out incident clips): 161 passed, 12 skipped.
+* **2 new detection tests:** tile placement and the upscale rule; tiled detection mapping tile boxes back and dropping cut ones.
+* **Full suite: 179 passed.** In the clean setup (before the held-out incident clips): 161 passed, 12 skipped.
 * **Checks:** Phases 2–5 pass on all 24 clips; Phase 6 passes on all 25 reports (the upload test job included).
   After the recall work, Phases 5–6 were regenerated for every clip; verification, factors and reports are
   identical in content to before.
@@ -302,7 +371,8 @@ The app also gained deep links (`?clip=…`, `?page=…`), and the Jobs page lin
   blurred car (000327); road users too small and far away (000344). Two-wheeler pairs are now checked (recall
   work), but two fallen bikes whose boxes overlap heavily still count as one road user (rider-and-bike rule).
 * **Detection:** small, distant vehicles (under 40 px tall) are found only 41–65 % of the time; night footage is
-  weaker.
+  weaker. Larger models, upscaling and tiling raise those numbers (up to 0.63–0.89), but the Phase 3 rules are tied
+  to yolo11s and get worse with them (see *Detection on the GPU server*).
 * **Tracking:** ID switches and breaks at impacts. Track links are suggestions for a reviewer, never automatic.
 * **VLM:**
   * it needs a ≥ 16 GB GPU (about 30 s per call on a V100);
@@ -322,10 +392,11 @@ The app also gained deep links (`?clip=…`, `?page=…`), and the Jobs page lin
   generalization test only.
 
 ## Future work (in priority order)
-1. **Detection and tracking of small and fast road users**, the measured bottleneck of candidate recall (held-out
-   1/6): a stronger or fine-tuned two-wheeler detector, SAHI tiling, a lower detection threshold near moving
-   vehicles, and better tracking through occlusion. Develop on the development clips; measure on a **new** held-out
-   set (the six fresh clips are now known as well).
+1. **A stronger detector together with re-tuned Phase 3 rules.** Done so far (see *Detection on the GPU server*):
+   yolo11x detects 15/18 labelled road users (yolo11s: 12/18), but with the current rules the pipeline gets worse
+   (development 4/10 vs 6/10, with new false alarms). The rules must be re-tuned for the new detector's output. That
+   needs more development clips first, then a **new** frozen held-out set to measure it. Tracking through occlusion
+   belongs here too.
 2. **A recall fallback that does not depend on tracking:** e.g. the VLM screening the whole clip for an incident
    when Phase 3 finds nothing, with any VLM-only window sent to manual review (never verified without CV evidence).
    This is a design change and needs the owner's decision.
@@ -361,7 +432,7 @@ From `accident_reconstruction/`:
 ```
 pip install -r requirements-lock.txt && pip install --no-deps -e .
 python scripts/fetch_assets.py            # or: --from <folder with the weights>
-python -m pytest -q                       # 177 passed with the footage; skips the real-footage tests without it
+python -m pytest -q                       # 179 passed with the footage; skips the real-footage tests without it
 python scripts/eval_phase7.py             # outputs/phase7_metrics.json, docs/PHASE_7_METRICS.md
 python scripts/demo.py                    # LAPD known-clip demo (~1.5 h on a CPU); --synthetic for a quick check
 ```

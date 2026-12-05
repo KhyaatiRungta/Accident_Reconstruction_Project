@@ -23,7 +23,7 @@ from typing import Callable, Iterable
 import cv2
 import numpy as np
 
-from .config import PipelineConfig, weights_path
+from .config import PipelineConfig, compute_device, weights_path
 from .schemas import MaskLogEntry
 from .video_io import iter_frames, probe_video
 
@@ -42,7 +42,7 @@ class PrimaryDetector:
         self.name = f"h_held_yolo26m@{imgsz}"
 
     def __call__(self, img: np.ndarray) -> list[tuple[str, tuple, float]]:
-        r = self.model.predict(img, imgsz=self.imgsz, conf=self.min_conf, device="cpu", verbose=False)[0]
+        r = self.model.predict(img, imgsz=self.imgsz, conf=self.min_conf, device=compute_device(), verbose=False)[0]
         out = []
         for c, p, b in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
             label = self.model.names[int(c)]
@@ -75,7 +75,7 @@ class HeadFromPersonDetector:
         self.model, self.imgsz, self.conf, self.hfrac, self.wfrac = YOLO(str(weights)), imgsz, person_conf, hfrac, wfrac
 
     def __call__(self, img: np.ndarray) -> list[tuple[str, tuple, float]]:
-        r = self.model.predict(img, imgsz=self.imgsz, conf=self.conf, classes=[0], device="cpu", verbose=False)[0]
+        r = self.model.predict(img, imgsz=self.imgsz, conf=self.conf, classes=[0], device=compute_device(), verbose=False)[0]
         h, w = img.shape[:2]
         return [("face", hb, float(p)) for p, b in zip(r.boxes.conf.tolist(), r.boxes.xyxy.tolist())
                 for hb in lying_regions(head_box(b, self.hfrac, self.wfrac), w, h)]

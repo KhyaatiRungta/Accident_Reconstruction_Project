@@ -58,8 +58,9 @@ privacy:
 
 detection:
   model: yolo11s.pt                # Phase 2 test: n missed an overturning car that s finds; m ~= s at 2.4x cost
-  imgsz: 1280                      # MAX; per clip min(1280, max(640, native long side)) - no upscaling past native
-  device: cpu
+  imgsz: 1280                      # MAX; per clip min(imgsz, max(640, native long side x upscale))
+  upscale: 1.0                     # 1 = never enlarge past native; > 1 enlarges small road users (costs time)
+  device: cpu                      # ACCRECON_DEVICE overrides it (e.g. cuda:0 on the GPU server)
   tracker_conf_floor: 0.10         # boxes >= this go to the tracker (ByteTrack low-score association)
   classes: [person, bicycle, car, motorcycle, bus, truck]
   class_conf:                      # per-class thresholds
@@ -69,10 +70,11 @@ detection:
     motorcycle: 0.30
     bus: 0.35
     truck: 0.35
-  sahi:
+  sahi:                            # tiled detection: full frame + overlapping tiles, merged (tracking.sliced_predict)
     enabled: false
     slice_size: 640
     overlap: 0.2
+    tile_upscale: 2.0              # each tile runs at slice_size x tile_upscale
 
 tracking:
   tracker: bytetrack.yaml          # primary tracker for fixed cameras (outputs written)

@@ -26,6 +26,12 @@ from accrecon.config import load_config, weights_path  # noqa: E402
 UL = "https://github.com/ultralytics/assets/releases/download/v8.4.0/"
 WEIGHTS = {   # file -> (url, sha256)
     "yolo11s.pt": (UL + "yolo11s.pt", "85a76fe86dd8afe384648546b56a7a78580c7cb7b404fc595f97969322d502d5"),
+    # person detector of the Phase 1 head-from-person masker (was fetched silently by Ultralytics before)
+    "yolo11n.pt": (UL + "yolo11n.pt", "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"),
+    # larger detectors, for the detection comparison (only needed if detection.model names them)
+    "yolo11m.pt": (UL + "yolo11m.pt", "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95"),
+    "yolo11l.pt": (UL + "yolo11l.pt", "9ebd0e09d59811db4b1d61e2bc6730649608b1ac47f8dd01e2da6bca7c20023f"),
+    "yolo11x.pt": (UL + "yolo11x.pt", "7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24"),
     "yolov8s-worldv2.pt": (UL + "yolov8s-worldv2.pt",
                            "9b2c17ab6124a913e9b3a5c170617920d91b0f01111a8479da69f00e2cf27792"),
     "yolo26m_face_lp.pt": ("https://github.com/H-Held/yolo26-license-plate-face-detection/releases/download/v3.0.0/"

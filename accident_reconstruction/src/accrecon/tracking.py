@@ -55,11 +55,65 @@ class _Boxes:
         return _Boxes(self.xyxy[i], self.conf[i], self.cls[i])
 
 
-def inference_size(frame_size: tuple[int, int], max_imgsz: int) -> int:
-    """Native long side (rounded up to 32), at least 640, at most max_imgsz: upscaling a low-res clip
-    past its native size costs time without adding detail."""
-    native = int(np.ceil(max(frame_size) / 32) * 32)
+def inference_size(frame_size: tuple[int, int], max_imgsz: int, upscale: float = 1.0) -> int:
+    """Native long side x upscale (rounded up to 32), at least 640, at most max_imgsz. With upscale = 1 (the default)
+    a low-res clip is never enlarged; upscale > 1 enlarges small road users for the detector (no new detail, but
+    YOLO finds objects of a few pixels poorly), at a cost in time."""
+    native = int(np.ceil(max(frame_size) * float(upscale) / 32) * 32)
     return int(min(max_imgsz, max(640, native)))
+
+
+def tile_origins(length: int, tile: int, overlap: float) -> list[int]:
+    """Start offsets of overlapping tiles covering [0, length); the last tile ends exactly at the border."""
+    if length <= tile:
+        return [0]
+    step = max(int(tile * (1 - overlap)), 1)
+    xs = list(range(0, length - tile, step))
+    return xs + [length - tile]
+
+
+def _predict(model, img, imgsz: int, conf: float, classes: list[int], device: str):
+    r = model.predict(img, imgsz=imgsz, conf=conf, classes=classes, device=device, verbose=False)[0]
+    b = r.boxes
+    npy = lambda t: (t.cpu() if hasattr(t, "cpu") else t).numpy()   # GPU tensors must come back to the CPU
+    return npy(b.xyxy).reshape(-1, 4), npy(b.conf).reshape(-1), npy(b.cls).reshape(-1)
+
+
+def sliced_predict(model, img, full_sz: int, conf: float, classes: list[int], device: str, slice_size: int,
+                   overlap: float, upscale: float, edge_px: float = 2.0, nms_iou: float = 0.5):
+    """SAHI-style detection: the full frame plus overlapping tiles (each run at slice_size x upscale), boxes mapped back
+    and merged. A tile box touching an INNER tile border is a cut-off object and is dropped (the full frame or a
+    neighbouring tile sees all of it, because objects smaller than the overlap fit inside one tile). Then
+    class-aware NMS keeps the highest-confidence box."""
+    import torch
+    from torchvision.ops import batched_nms
+    H, W = img.shape[:2]
+    xyxy, cf, cl = _predict(model, img, full_sz, conf, classes, device)
+    parts = [(xyxy, cf, cl)]
+    tsz = int(np.ceil(slice_size * float(upscale) / 32) * 32)
+    for y0 in tile_origins(H, slice_size, overlap):
+        for x0 in tile_origins(W, slice_size, overlap):
+            if slice_size >= W and slice_size >= H:
+                continue
+            crop = img[y0:y0 + slice_size, x0:x0 + slice_size]
+            b, p, c = _predict(model, crop, tsz, conf, classes, device)
+            h, w = crop.shape[:2]
+            inner = np.ones(len(b), bool)
+            if len(b):
+                inner &= ~((b[:, 0] <= edge_px) & (x0 > 0))
+                inner &= ~((b[:, 1] <= edge_px) & (y0 > 0))
+                inner &= ~((b[:, 2] >= w - edge_px) & (x0 + w < W))
+                inner &= ~((b[:, 3] >= h - edge_px) & (y0 + h < H))
+            b = b[inner] + np.array([x0, y0, x0, y0], float)
+            parts.append((b, p[inner], c[inner]))
+    xyxy = np.concatenate([q[0] for q in parts]).astype(np.float32)
+    cf = np.concatenate([q[1] for q in parts]).astype(np.float32)
+    cl = np.concatenate([q[2] for q in parts]).astype(np.float32)
+    if len(cf) == 0:
+        return xyxy.reshape(-1, 4), cf, cl
+    keep = batched_nms(torch.from_numpy(xyxy), torch.from_numpy(cf), torch.from_numpy(cl).long(), nms_iou).numpy()
+    keep = np.sort(keep)
+    return xyxy[keep], cf[keep], cl[keep]
 
 
 # ------------------------------------------------------------------ pass: detect + track
@@ -84,15 +138,18 @@ def detect_and_track(video: str | Path, cfg: PipelineConfig, tracker_names: list
     from .video_io import probe_video
     total = probe_video(video, scan_timestamps=False).frame_count
     sz = None
+    extra = d.model_extra or {}
+    upscale = float(extra.get("upscale", 1.0))
+    sahi = extra.get("sahi") or {}
     for fid, ts, img in iter_frames(video):
         size = img.shape[1], img.shape[0]
         if sz is None:
-            sz = inference_size(size, d.imgsz)
-        r = model.predict(img, imgsz=sz, conf=floor, classes=wanted, device=d.device,
-                          verbose=False)[0]
-        xyxy = r.boxes.xyxy.numpy()
-        conf = r.boxes.conf.numpy()
-        cls = r.boxes.cls.numpy()
+            sz = inference_size(size, d.imgsz, upscale)
+        if sahi.get("enabled", False):
+            xyxy, conf, cls = sliced_predict(model, img, sz, floor, wanted, d.device, int(sahi.get("slice_size", 640)),
+                                             float(sahi.get("overlap", 0.2)), float(sahi.get("tile_upscale", 2.0)))
+        else:
+            xyxy, conf, cls = _predict(model, img, sz, floor, wanted, d.device)
         dets = [Detection(**{"class": names[int(c)], "confidence": round(float(p), 4),
                              "bbox_xyxy": tuple(round(float(v), 1) for v in b)})
                 for b, p, c in zip(xyxy, conf, cls) if p >= class_conf.get(names[int(c)], 1.0)]

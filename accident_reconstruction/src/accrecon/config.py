@@ -69,14 +69,23 @@ class PipelineConfig(_Section):
 
 
 def load_config(path: str | Path = DEFAULT_CONFIG) -> PipelineConfig:
-    """Environment override (the only one): ACCRECON_WEIGHTS_DIR replaces models.weights_dir, so a fresh machine or
-    a clean-setup test can keep its weights elsewhere without editing the config."""
+    """Environment overrides (machine settings, never results): ACCRECON_WEIGHTS_DIR replaces models.weights_dir, so a
+    fresh machine or a clean-setup test can keep its weights elsewhere without editing the config; ACCRECON_DEVICE
+    (e.g. 'cuda:0') replaces detection.device, so the same config runs on a GPU server (see compute_device())."""
     import os
     with open(path, encoding="utf-8") as f:
         raw = yaml.safe_load(f)
     if os.environ.get("ACCRECON_WEIGHTS_DIR"):
         raw.setdefault("models", {})["weights_dir"] = os.environ["ACCRECON_WEIGHTS_DIR"]
+    if os.environ.get("ACCRECON_DEVICE"):
+        raw.setdefault("detection", {})["device"] = os.environ["ACCRECON_DEVICE"]
     return PipelineConfig.model_validate(raw)
+
+
+def compute_device() -> str:
+    """Device for the YOLO models (privacy masking, detection): ACCRECON_DEVICE, else 'cpu'."""
+    import os
+    return os.environ.get("ACCRECON_DEVICE") or "cpu"
 
 
 def weights_path(cfg: PipelineConfig, name: str) -> Path:

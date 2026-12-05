@@ -30,6 +30,13 @@ C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\fetch_assets.py        
 * Weights go to `models.weights_dir` (`~/venvs/weights`); set `ACCRECON_WEIGHTS_DIR` to use another folder without
   editing the config. `fetch_assets.py --from <folder>` copies them from a local folder instead of downloading.
 
+### On a Linux GPU server (Phases 1-3, optional)
+Masking and detection run about 24x faster on a GPU, with identical results (checked in Phase 7). Use a separate
+environment: the packages of `requirements-lock.txt` except torch, torchvision and `opencv-python`, then a torch
+build for the GPU (V100: `torch==2.14.1 torchvision` from `https://download.pytorch.org/whl/cu126`; the CUDA 13 builds
+don't support Volta GPUs) and `opencv-python-headless==5.1.0.95`. Set `ACCRECON_DEVICE=cuda:0` and
+`ACCRECON_WEIGHTS_DIR`. `scripts/exp_detection.py` compares detector settings (see `docs/PHASE_7_REPORT.md`).
+
 ## Everyday commands (run from this folder)
 ```powershell
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pytest -q
