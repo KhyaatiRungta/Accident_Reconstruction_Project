@@ -1,0 +1,10 @@
+clip_id: commons_adare_roundabout
+status: draft
+drafted_by: assistant
+incident_type: no_incident
+interval: null
+confidence: high
+participants: []
+event_order: []
+heldout: true
+drafted_note: 'Phase 7 held-out clip. Label drafted 2026-12-05 from a 30-frame contact sheet of the original video BEFORE any pipeline stage was run on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. Owner to confirm.'

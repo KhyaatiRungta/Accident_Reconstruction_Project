@@ -3,7 +3,8 @@
 create_job()  validates the upload, stores it in data/raw/uploads/ (access-controlled, never in git), writes
               outputs/_jobs/<job_id>/status.json and starts `python -m accrecon.pipeline --job <job_id>` as a separate
               process. The UI only reads status.json / log.txt (polling).
-run_job()     Phase 0 (metadata, properties) -> 1 (frames + masking) -> 2 (detection + tracking) -> 3 (candidates)
+run_job()     Phase 0 (metadata, properties) -> 1 (frames + masking) -> 2 (detection + tracking) -> 3 (candidates,
+              then the privacy fixes that need Phase 3: accrecon.privacy_fix)
               -> 4 (evidence packages; the VLM runs only if a CUDA GPU is available, otherwise this is recorded and
               the VLM step can be run later on a GPU machine) -> 5 (verification) -> 6 (final report).
 """
@@ -189,8 +190,14 @@ def run_job(job_id: str, cfg=None) -> dict:
 
         def p3():
             from .phase3 import run_phase3
-            s = run_phase3(video, clip_id, cfg, out_root, log=log, moving_camera=st["moving_camera"])
-            return f"{s['candidates']} candidate window(s)"
+            from .privacy_fix import apply_privacy_fixes
+            run_phase3(video, clip_id, cfg, out_root, log=log, moving_camera=st["moving_camera"])
+            # privacy fixes that need Phase 3 (people lying on the road, oversized head masks): BEFORE anything is
+            # shown or sent to a VLM; Phase 3 is re-run on the corrected masks when they change
+            fx = apply_privacy_fixes(video, out, cfg, moving_camera=st["moving_camera"], log=log)
+            n = len(json.loads((out / "collision_analysis.json").read_text(encoding="utf-8"))["candidates"])
+            extra = f"; privacy fix: {fx['lying_person_masks']} lying-person mask(s)" if fx["lying_person_masks"] else ""
+            return f"{n} candidate window(s){extra}"
 
         def p4():
             from .phase4 import build_phase4, run_phase4

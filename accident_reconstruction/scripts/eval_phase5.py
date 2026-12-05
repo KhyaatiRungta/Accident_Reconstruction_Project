@@ -18,12 +18,13 @@ OUT, LAB = ROOT / "outputs", ROOT / "data" / "labels"
 ACTIVE = {"supported", "partially_supported", "requires_manual_review"}
 
 
-def main():
+def evaluate():
+    """-> (rows, summary); also used by scripts/eval_phase7.py."""
     rows = []
     for lp in sorted(LAB.glob("*.yaml")):
-        if lp.stem in ("proposed_changes",):
-            continue
         lab = yaml.safe_load(lp.read_text(encoding="utf-8"))
+        if not isinstance(lab, dict) or "clip_id" not in lab:      # proposed_changes.yaml, phase4_review.yaml
+            continue
         out = OUT / lab["clip_id"]
         if not (out / "verification.json").exists():
             continue
@@ -34,13 +35,15 @@ def main():
         iv = lab.get("interval")
         hit = None
         if iv:
-            for c in vs.claims:
-                if c.source != "rule":
-                    continue
-                a, b = c.time_range
-                if a <= iv[1] + 0.5 and b >= iv[0] - 0.5 and set(c.track_ids) & ids:
-                    if hit is None or (c.status in ACTIVE and hit.status not in ACTIVE):
-                        hit = c
+            groups = lab.get("participants") or []
+            # among rule claims overlapping the label, credit the one holding the most labelled road users, then an
+            # active verdict, then the best rank (Phase 7 fix: the first overlapping claim was taken, which credited
+            # LAPD's approach window #2 (V6+V13) instead of #4 (P1 struck by V13); eval_phase3 already did this)
+            cands = [c for c in vs.claims if c.source == "rule" and c.time_range[0] <= iv[1] + 0.5
+                     and c.time_range[1] >= iv[0] - 0.5 and set(c.track_ids) & ids]
+            cands.sort(key=lambda c: (-sum(bool(set(c.track_ids) & set(g)) for g in groups),
+                                      c.status.value not in ACTIVE, c.candidate_rank or 99))
+            hit = cands[0] if cands else None
         vlm = {}
         for c in vs.claims:
             if c.source == "vlm" and c.claim_type != "duplicate":
@@ -58,10 +61,8 @@ def main():
         rows.append({"clip_id": lab["clip_id"], "truth": truth, "verdict": verdict,
                      "incident_claim": hit.claim_id if hit else None, "confidence": hit.confidence.value if hit else None,
                      "other_rule_claims_verified": n_false, "vlm_statements": vlm, "factors": len(cf.factors),
-                     "abstained": cf.abstained})
-    for r in rows:
-        print(f"{r['clip_id']:20s} {r['truth']:16s} {r['verdict']:45s} conf={r['confidence'] or '-':9s} "
-              f"other-verified={r['other_rule_claims_verified']} factors={r['factors']} vlm={r['vlm_statements']}")
+                     "abstained": cf.abstained, "incident_claim_status": hit.status.value if hit else None,
+                     "incident_claim_time": list(hit.time_range) if hit else None, "label_interval": iv})
     tot = {}
     for r in rows:
         for k, v in r["vlm_statements"].items():
@@ -73,6 +74,14 @@ def main():
         "non_incident_clips": sum(r["truth"] == "no_incident" for r in rows),
         "correct_abstentions": sum(r["verdict"] == "correct abstention" for r in rows),
         "vlm_statement_status": tot}
+    return rows, summary
+
+
+def main():
+    rows, summary = evaluate()
+    for r in rows:
+        print(f"{r['clip_id']:20s} {r['truth']:16s} {r['verdict']:45s} conf={r['confidence'] or '-':9s} "
+              f"other-verified={r['other_rule_claims_verified']} factors={r['factors']} vlm={r['vlm_statements']}")
     print(json.dumps(summary))
     (OUT / "phase5_eval.json").write_text(json.dumps({"rows": rows, "summary": summary}, indent=1), encoding="utf-8")
 

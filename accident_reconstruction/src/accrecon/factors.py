@@ -160,7 +160,7 @@ def analyse_factors(out_clip: str, reg: Registry, ctx: Context, ca: CollisionAna
     if not ca.candidates:
         reason = "Phase 3 found no candidate incident window: there is no incident evidence to analyse."
     elif not active:
-        reason = ("No candidate incident was verified (every incident claim is unsupported or lacks evidence): "
+        reason = ("No candidate incident was verified (every incident claim is unsupported, lacks evidence or awaits manual review): "
                   "the system abstains from naming contributing factors.")
     elif not factors:
         reason = "An incident is evidenced, but no pre-event behaviour is supported by the evidence."

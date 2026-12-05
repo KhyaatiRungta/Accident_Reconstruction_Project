@@ -1,0 +1,68 @@
+{
+ "lapd": {
+  "source_clip_id": "lapd_NR24259dc",
+  "frames": 608,
+  "vlm_keyframes": 42,
+  "candidates": [
+   {
+    "rank": 1,
+    "incident_type": "vehicle_vehicle",
+    "interval": [
+     0.568,
+     1.568
+    ],
+    "status": "uncertain",
+    "participants": [
+     "V5",
+     "V6"
+    ]
+   },
+   {
+    "rank": 2,
+    "incident_type": "vehicle_vehicle",
+    "interval": [
+     2.57,
+     4.037
+    ],
+    "status": "uncertain",
+    "participants": [
+     "V13",
+     "V6"
+    ]
+   },
+   {
+    "rank": 3,
+    "incident_type": "vehicle_vehicle",
+    "interval": [
+     7.174,
+     8.375
+    ],
+    "status": "uncertain",
+    "participants": [
+     "V2",
+     "V21"
+    ]
+   },
+   {
+    "rank": 4,
+    "incident_type": "vehicle_vru",
+    "interval": [
+     5.039,
+     6.039
+    ],
+    "status": "uncertain",
+    "participants": [
+     "P1",
+     "V13"
+    ]
+   }
+  ]
+ },
+ "synthetic": {
+  "source_clip_id": "synthetic_001",
+  "frames": 150,
+  "vlm_keyframes": 13,
+  "candidates": []
+ },
+ "_note": "Phase 3 results of the development run (outputs/<clip>/collision_analysis.json, 2026-12-05) that scripts/demo.py must reproduce from a clean setup: same candidate windows (type, status, interval +/- 0.2 s). Track IDs are compared as sets and reported, not required (a different tracker state may renumber them)."
+}

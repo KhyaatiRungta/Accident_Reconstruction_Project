@@ -13,30 +13,36 @@ Full design: `../PROJECT_CONTEXT.md`. Licences: `docs/LICENSES.md`.
 | 3 | Incident candidates (`docs/PHASE_3_REPORT.md`) | done, audited; label corrections + privacy fixes applied; 2 open decisions (`data/labels/LABEL_REVIEW.md`) |
 | 4 | VLM reconstruction (`docs/PHASE_4_REPORT.md`) | done and audited (Qwen3-VL-8B on the university GPU server, prompt v5; 4B results archived) |
 | 5 | Contributing factors + verification (`docs/PHASE_5_REPORT.md`) | done and audited |
-| 6 | Final report + Streamlit app (`docs/PHASE_6_REPORT.md`) | done and audited; awaiting owner go-ahead for Phase 7 |
-| 7 | Evaluation + packaging | not started |
+| 6 | Final report + Streamlit app (`docs/PHASE_6_REPORT.md`) | done and audited |
+| 7 | Evaluation + packaging (`docs/PHASE_7_REPORT.md`, `docs/PHASE_7_METRICS.md`) | done: metrics per stage and type, 2 held-out clips, clean-setup demo |
 
 ## Setup (Windows, CPU)
 The virtual environment lives **outside OneDrive** so it is not synced: `C:\Users\khyaa\venvs\accrecon` (Python 3.12).
 ```powershell
 py -3.12 -m venv C:\Users\khyaa\venvs\accrecon
-C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pip install -r requirements.txt
-C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pip install -e .
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pip install -r requirements-lock.txt   # exact versions used for every result
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pip install --no-deps -e .
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\fetch_assets.py              # weights + public demo clip, SHA-256 checked
 ```
+* `requirements.txt` lists the packages without versions (to move to newer ones); `requirements-lock.txt` pins them.
+* **Windows path length:** torch 2.15 installs files with very deep paths. Keep the venv in a short folder (as above) or
+  enable Windows long paths; a venv in a deep folder fails with `OSError: [Errno 2] No such file or directory`.
+* Weights go to `models.weights_dir` (`~/venvs/weights`); set `ACCRECON_WEIGHTS_DIR` to use another folder without
+  editing the config. `fetch_assets.py --from <folder>` copies them from a local folder instead of downloading.
 
 ## Everyday commands (run from this folder)
 ```powershell
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m pytest -q
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\env_check.py
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase1.py --all      # frame index + privacy masking
-C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\audit_masks.py --no-tta  # residual audit -> outputs\phase1_index.html
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\audit_masks.py --no-tta  # residual audit -> outputs\phase1_index.html (--clip-id merges)
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase2.py --all      # detection + tracking -> outputs\phase2_index.html
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\check_phase2.py          # 17 consistency checks per clip
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase2.py --all --links-only   # recompute ID-chain suggestions (keeps confirmed participant_ids.yaml)
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase3.py --all      # incident candidates -> collision_analysis.json
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\check_phase3.py          # 15 consistency checks per clip
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\eval_phase3.py           # score vs data\labels -> outputs\phase3_index.html (--with-proposed, --ca-dir)
-C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\fix_privacy.py --all     # lying-person + oversized-mask privacy fixes (after Phase 3), re-renders changed clips
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\fix_privacy.py --all     # lying-person + oversized-mask privacy fixes (after Phase 3; the app's pipeline applies them itself)
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py build --all              # evidence packages + phase4\preview.html
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py run --all --backend mock # smoke test (not a model result)
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase4.py bundle                   # outputs\phase4_bundle.zip for Colab
@@ -50,6 +56,10 @@ C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\eval_phase5.py         
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\run_phase6.py --all    # final_report.json + final_report.pdf per clip
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\check_phase6.py          # 17 report checks per clip
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe -m streamlit run app\streamlit_app.py   # the app (http://127.0.0.1:8501)
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\eval_phase7.py           # all metrics -> outputs\phase7_metrics.json, docs\PHASE_7_METRICS.md
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\demo.py                   # known-clip demo (LAPD, public domain; ~1.5 h on CPU; content warning)
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\demo.py --synthetic       # quick plumbing check (~12 min)
+C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\build_clips.py            # rebuild evaluation clips from the downloaded sources
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\make_sample_clip.py
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\manifest_tool.py add data\raw\clip.mp4 --clip-id clip_001 --source CADP --licence "research only" --incident-type vehicle_vehicle
 C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\preview_clip.py data\raw\clip.mp4 --clip-id clip_001

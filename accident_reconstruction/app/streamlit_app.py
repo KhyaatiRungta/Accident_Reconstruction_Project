@@ -46,7 +46,9 @@ def clips() -> list[str]:
 # ------------------------------------------------------------------ sidebar
 st.sidebar.title("Incident reconstruction")
 st.sidebar.caption("Research prototype: evidence-grounded, not a legal finding.")
-page = st.sidebar.radio("Page", ["Review a clip", "New analysis", "Jobs"], index=0)
+PAGES = ["Review a clip", "New analysis", "Jobs"]
+qp = st.query_params                     # deep links: ?page=Jobs  or  ?clip=<clip_id> (opens it on the Review page)
+page = st.sidebar.radio("Page", PAGES, index=PAGES.index(qp["page"]) if qp.get("page") in PAGES else 0)
 
 
 # ------------------------------------------------------------------ new analysis
@@ -75,9 +77,10 @@ if page == "New analysis":
                 st.success(f"Job **{jid}** started. Follow it on the *Jobs* page.")
             except ValueError as e:
                 st.error(f"Upload rejected: {e}")
-    st.info("On this laptop (CPU only) a 5-20 s clip takes roughly 5-30 minutes, mostly privacy masking and detection. "
-            "The VLM step needs a GPU: without one, the evidence packages are built and the report uses "
-            "computer-vision evidence only.")
+    st.info("On this laptop (CPU only) expect roughly 1-5 minutes per second of video, mostly privacy masking: "
+            "a 3.6 s 640x360 clip takes a few minutes, a 20 s 1080p clip about 1.5 hours. "
+            "The VLM step needs a GPU: without one, the evidence packages are built, nothing has looked at the "
+            "candidate windows, so every window is sent to manual review and no contributing factors are named.")
 
 
 # ------------------------------------------------------------------ jobs
@@ -102,7 +105,7 @@ elif page == "Jobs":
             if log.exists():
                 st.code("\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:]) or "(empty)")
             if state == "done":
-                st.write(f"Open **{j['clip_id']}** on the *Review a clip* page.")
+                st.markdown(f"Open [**{j['clip_id']}**](?clip={j['clip_id']}) on the *Review a clip* page.")
     if running:
         st.caption("Refreshing every 3 s while a job runs…")
         time.sleep(3)
@@ -115,7 +118,8 @@ else:
     if not names:
         st.warning("No finished clips yet. Run an analysis first.")
         st.stop()
-    clip = st.sidebar.selectbox("Clip", names)
+    want = qp.get("clip")
+    clip = st.sidebar.selectbox("Clip", names, index=names.index(want) if want in names else 0)
     d = OUT / clip
     rep = load(d / "final_report.json")
     ver = load(d / "verification.json") or {"claims": []}

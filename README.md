@@ -26,7 +26,7 @@ flowchart LR
 | 4 | Evidence packages, two-step Qwen3-VL prompting, JSON validation with grounding checks and repair | Done: Qwen3-VL-8B on a V100 (upgraded from 4B). It states the key contact or fall correctly in 4 of 6 incident windows (see the Phase 4 report). |
 | 5 | Evidence index, deterministic claim verification (statuses, confidence from evidence), contributing factors with abstention | Done and audited: every invalid test claim rejected; no-incident clips abstain (see the Phase 5 report). |
 | 6 | Final report (`final_report.json` + PDF, built only from the verified JSON) and a Streamlit app (upload, background job, evidence review) | Done and audited: claims copied verbatim; every ID and statement survives into the PDF (see the Phase 6 report). |
-| 7 | Evaluation and packaging | Not started |
+| 7 | Evaluation per stage and incident type, held-out clips, pinned setup, clean-setup demo | Done and audited: the demo reproduces the known result from a clean setup (see the Phase 7 report). |
 
 ## Results so far (development clips)
 Phase 3 was evaluated on 12 hand-checked clips: 7 incidents and 4 normal-traffic clips, plus 1 unlabelled clip.
@@ -51,11 +51,22 @@ Phase 3 was evaluated on 12 hand-checked clips: 7 incidents and 4 normal-traffic
 * 66 of 66 deliberately invalid claims are rejected.
 * Every wrong VLM statement found in review is rejected, downgraded or flagged.
 
+**Phase 7 (evaluation):**
+* **Held-out clips** (never used for tuning, 2 dense normal-traffic scenes): no false incident was reported, but
+  Phase 3 raised 2 false windows on one of them, which were sent to manual review. The development false-alarm
+  rate (0/4) was a development fit. There are no held-out incident clips yet.
+* **Detection** against UA-DETRAC's own ground truth: large and medium vehicles 92–100 % found, small distant ones
+  41–65 %.
+* **Clean-setup demo** (fresh copy, new venv from the lock file, hash-checked weights) on a public-domain clip:
+  all expected windows reproduced, report checks 17/17.
+
+All tables: [`PHASE_7_METRICS.md`](accident_reconstruction/docs/PHASE_7_METRICS.md).
+
 **Phase 6 (report + app):**
 * Every clip gets `final_report.json` and a PDF that only restate verified claims, verbatim, with evidence IDs and masked frames.
 * A local Streamlit app runs new videos as background jobs and shows the evidence behind every statement.
 
-Details are in the [Phase 4](accident_reconstruction/docs/PHASE_4_REPORT.md), [Phase 5](accident_reconstruction/docs/PHASE_5_REPORT.md) and [Phase 6](accident_reconstruction/docs/PHASE_6_REPORT.md) reports.
+Details are in the [Phase 4](accident_reconstruction/docs/PHASE_4_REPORT.md), [Phase 5](accident_reconstruction/docs/PHASE_5_REPORT.md), [Phase 6](accident_reconstruction/docs/PHASE_6_REPORT.md) and [Phase 7](accident_reconstruction/docs/PHASE_7_REPORT.md) reports.
 
 ## Repository layout
 ```
@@ -79,10 +90,15 @@ Python 3.12 is used here; 3.10+ should work. Everything except Qwen3-VL runs on 
 cd accident_reconstruction
 python -m venv .venv
 # Windows: .venv\Scripts\activate      Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-pip install -e .
+pip install -r requirements-lock.txt     # exact versions behind every result
+pip install --no-deps -e .
+python scripts/fetch_assets.py           # model weights + the public demo clip, SHA-256 checked
 python -m pytest -q
+python scripts/demo.py --synthetic       # quick end-to-end check (~12 min on a CPU)
+python scripts/demo.py                   # known-clip demo (public-domain LAPD clip, content warning; ~1.5 h on a CPU)
 ```
+On Windows, keep the virtual environment in a short folder (or enable long paths): torch installs files with very
+deep paths and the install fails in a deep folder. `ACCRECON_WEIGHTS_DIR` puts the weights in any folder.
 
 To run the pipeline, put your own clips in `accident_reconstruction/data/raw/` and register them in `data/manifest.csv` with `scripts/manifest_tool.py`. Then run:
 
@@ -99,11 +115,12 @@ python scripts/check_phase5.py
 python scripts/run_phase6.py --all     # final_report.json + final_report.pdf per clip
 python scripts/check_phase6.py
 python -m streamlit run app/streamlit_app.py   # the app, on http://127.0.0.1:8501 (local only)
+python scripts/eval_phase7.py         # every metric, per stage and incident type -> docs/PHASE_7_METRICS.md
 python scripts/run_phase4.py build --all      # evidence packages + preview of what the VLM sees
 python scripts/run_phase4.py bundle           # zip for the Colab GPU run
 ```
 
-Weights go in the folder set by `models.weights_dir` in the config. The YOLO detection weights download automatically. The face/plate detector (`yolo26m_face_lp.pt`) and YuNet face model have to be downloaded from the releases listed in `docs/LICENSES.md`. `scripts/env_check.py` checks the Python and OpenCV setup. For Phase 4 you need a GPU with at least 16 GB: run `scripts/run_phase4.py run --all --backend qwen` there (optionally `--model-path` for a local copy of the model), or use `notebooks/phase4_qwen_colab.ipynb` on Colab, then import the results:
+Weights go in the folder set by `models.weights_dir` in the config (or `ACCRECON_WEIGHTS_DIR`); `scripts/fetch_assets.py` downloads all of them from their pinned release URLs and checks their SHA-256. `scripts/env_check.py` checks the Python and OpenCV setup. For Phase 4 you need a GPU with at least 16 GB: run `scripts/run_phase4.py run --all --backend qwen` there (optionally `--model-path` for a local copy of the model), or use `notebooks/phase4_qwen_colab.ipynb` on Colab, then import the results:
 `python scripts/run_phase4.py import phase4_results.zip`
 
 ## Privacy and ethics
@@ -119,16 +136,36 @@ Weights go in the folder set by `models.weights_dir` in the config. The YOLO det
 **No video or derived frames are included.** The clips used during development come from:
 - CADP, the Car Accident Detection and Prediction dataset (research use only, no redistribution);
 - UA-DETRAC (Wen et al., 2015);
-- public-domain LAPD releases on Wikimedia Commons.
+- public-domain LAPD releases on Wikimedia Commons;
+- two CC BY-SA 4.0 traffic videos on Wikimedia Commons (Amada44; Chris Light), used as held-out clips.
 
 Please obtain them from the original sources under their terms. Model and dataset licences are listed in [`docs/LICENSES.md`](accident_reconstruction/docs/LICENSES.md). The Ultralytics YOLO models are AGPL-3.0, and Qwen3-VL is Apache-2.0.
 
 ## Documentation
 - [Current project state, next steps and open decisions](PROJECT_STATE.md) (kept up to date)
 - [Project context and design](PROJECT_CONTEXT.md)
-- Phase reports: [0](accident_reconstruction/docs/PHASE_0_REPORT.md) · [1](accident_reconstruction/docs/PHASE_1_REPORT.md) · [2](accident_reconstruction/docs/PHASE_2_REPORT.md) · [3](accident_reconstruction/docs/PHASE_3_REPORT.md) · [4](accident_reconstruction/docs/PHASE_4_REPORT.md)
+- Phase reports: [0](accident_reconstruction/docs/PHASE_0_REPORT.md) · [1](accident_reconstruction/docs/PHASE_1_REPORT.md) · [2](accident_reconstruction/docs/PHASE_2_REPORT.md) · [3](accident_reconstruction/docs/PHASE_3_REPORT.md) · [4](accident_reconstruction/docs/PHASE_4_REPORT.md) · [5](accident_reconstruction/docs/PHASE_5_REPORT.md) · [6](accident_reconstruction/docs/PHASE_6_REPORT.md) · [7](accident_reconstruction/docs/PHASE_7_REPORT.md) · [metrics](accident_reconstruction/docs/PHASE_7_METRICS.md)
 - [Reference-label review](accident_reconstruction/data/labels/LABEL_REVIEW.md)
 - [Detailed command reference](accident_reconstruction/README.md)
+
+## Screenshots
+The demo clip in the local app (text pages only; the evidence-frame pages show masked incident footage):
+
+| Review: summary | Review: verification |
+|---|---|
+| ![summary](accident_reconstruction/docs/img/phase7_01_review_summary.png) | ![verification](accident_reconstruction/docs/img/phase7_03_review_verification.png) |
+| **New analysis** | **Jobs** |
+| ![upload](accident_reconstruction/docs/img/phase7_05_new_analysis.png) | ![jobs](accident_reconstruction/docs/img/phase7_06_jobs.png) |
+
+## Limitations and future work
+* **Little data:** 13 development clips (1–4 per incident type, all used for tuning) and 2 held-out normal-traffic
+  clips. Held-out incident clips are the most important next step.
+* Phase 3 fires on dense two-wheeler traffic, and small distant road users are often missed.
+* The VLM needs a 16 GB GPU. Without one, every window goes to manual review and no factors are named.
+* Verification checks consistency with the evidence, not truth.
+* Masking is slow on a CPU.
+
+The full lists are in the [Phase 7 report](accident_reconstruction/docs/PHASE_7_REPORT.md).
 
 ## Author
 [KhyaatiRungta](https://github.com/KhyaatiRungta)

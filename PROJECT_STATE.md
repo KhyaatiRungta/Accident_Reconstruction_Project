@@ -1,12 +1,14 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-05 (Phase 6 built and audited)
-**One-line status:** Phases 0–6 are done.
+**Last updated:** 2026-12-05 (Phase 7 built and audited)
+**One-line status:** All phases (0–7) are done.
 * Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
 * Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
 * Phase 6 writes `final_report.json` and a PDF that only restate verified claims, verbatim, and adds a local Streamlit app: upload, background job, evidence review. Its gate is met.
 
-**Waiting for the owner's go-ahead before Phase 7** (evaluation + packaging).
+* Phase 7 evaluates every stage per incident type, runs 2 held-out clips, pins the setup, and passes its gate: the known-clip demo runs from a clean setup and reproduces the expected result.
+
+**Next: the owner reviews Phase 7** and decides on held-out incident clips (see *Next steps*).
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -32,7 +34,9 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Code package | `accident_reconstruction/src/accrecon/` | yes |
 | Command-line scripts | `accident_reconstruction/scripts/` | yes |
 | All parameters and thresholds | `accident_reconstruction/configs/config.yaml` | yes |
-| Phase reports (full detail) | `accident_reconstruction/docs/PHASE_0..6_REPORT.md` | yes |
+| Phase reports (full detail) | `accident_reconstruction/docs/PHASE_0..7_REPORT.md`, generated metrics `docs/PHASE_7_METRICS.md` | yes |
+| Pinned environment / assets / demo | `requirements-lock.txt`, `scripts/fetch_assets.py` (URLs + SHA-256), `scripts/demo.py`, `tests/fixtures/demo_expected.json` | yes |
+| App screenshots (text pages) | `accident_reconstruction/docs/img/phase7_*.png` | yes |
 | Licence register | `accident_reconstruction/docs/LICENSES.md` | yes |
 | Clip list / reference labels | `accident_reconstruction/data/manifest.csv`, `data/labels/*.yaml`, `data/labels/LABEL_REVIEW.md` | yes |
 | Colab notebook (Phase 4) | `accident_reconstruction/notebooks/phase4_qwen_colab.ipynb` | yes |
@@ -50,7 +54,8 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 * CADP: 000198, 000237, 000264, 000339, 000351, 0IPAg, 08PPP;
 * UA-DETRAC (no incident): MVI_39501, 39511, 39361, 40773;
 * LAPD (Wikimedia Commons, moving camera): NR24259dc;
-* synthetic_001 (test fixture).
+* synthetic_001 (test fixture);
+* **held-out (Phase 7, `split = test`, never tuned):** commons_chiangmai_intersection, commons_adare_roundabout (Wikimedia Commons, CC BY-SA 4.0; no incident).
 
 ## 3. Phase status, key decisions and why
 | Phase | Status | What it produced | Key decisions (and why) |
@@ -62,7 +67,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | 4 VLM reconstruction | **Done; 8B upgrade adopted** | 12 windows reconstructed with **Qwen3-VL-8B** (commit 0c351dd) on a V100, prompt **v5**: `reconstruction.json`, transcripts, error sheets. 4B results archived. | The model runs on the professor's GPU server: the laptop has no GPU, and the server beat Colab. The prompt classifies the type first, then asks for a timeline; JSON is validated and repaired. v1→v5 fixed **format** problems only (v5: compact JSON, because 8B answers were cut off at the token limit). 8B was adopted because its timelines name the actual contact or fall; its type step is weaker, so Phase 5 never trusts the VLM type alone. |
 | 5 Factors + verification | **Done and audited (gate met)** | `evidence.json`, `verification.json`, `contributing_factors.json`, `phase5/report.html`, claim test table | **Deterministic rules, no verifier LLM.** Claims come from Phase 3 candidates and VLM events; each claim type has its own evidence rule. Speed, intent, driver state, fault and injury are always unsupported. Confidence comes from independent CV evidence, never from the model. VLM statements are weak evidence and never support themselves. Compound statements are checked clause by clause, and the weakest clause decides. Factors only come from behaviour ≥ 0.2 s before contact, are at most Moderate, and include alternatives. Otherwise the clip abstains. |
 | 6 Report + UI | **Done and audited (gate met)** | `final_report.json`, `final_report.pdf` per clip; `app/streamlit_app.py`; background job runner `pipeline.py` | **JSON first, PDF rendered only from it.** Claims are copied verbatim; the summary only quotes claims by ID; insufficient evidence is shown as "not established"; unsupported claims are omitted (IDs listed). Windows stay in Phase 3 rank order (verdict ordering promoted a false verification). The pipeline runs as a separate process, and the UI polls a status file. Without a GPU the VLM step is recorded as not run, never faked. The app is local-only, with a content warning and opt-in footage. |
-| 7 | Not started | — | Phase 7: evaluation per incident type, README, clean-setup demo. |
+| 7 Evaluation + packaging | **Done and audited (gate met)** | `eval_phase7.py` → `outputs/phase7_metrics.json`, `docs/PHASE_7_METRICS.md`; held-out clips; UA-DETRAC detection/tracking scores; lock file, `fetch_assets.py`, `demo.py`; screenshots | **Held-out labels frozen by SHA-256 before any run; nothing tuned on them.** Detection is scored against the dataset's own ground truth. The demo runs the app's own job pipeline on a public-domain clip and compares with the known result. Without a VLM answer a window is never verified (it goes to review). |
 
 **Phase 3 results (12 development clips, labels corrected and approved 2026-12-02):**
 * clip-level precision 1.00, recall 0.857, F1 0.923;
@@ -92,26 +97,29 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 * Claim test table: **66/66** invalid claims rejected (speed, intent, fault, right of way, injury, unknown IDs, times outside the video, contradicted motion).
 * **Known false verification:** two 000351 windows after the crash (#2, #4) are verified, because every CV signal agrees there. Human review remains responsible.
 
+**Phase 7 results** (details: `docs/PHASE_7_REPORT.md`):
+* **Held-out** (2 no-incident clips): Adare abstains. **Chiang Mai: Phase 3 raised 2 false windows** (small distant two-wheelers, overlapping boxes); the VLM rejected both, so both went to review and no factors were named. No false incident is reported, but Phase 3's held-out false-alarm rate is 1/2.
+* **No held-out incident clips** were available locally, so held-out recall is unknown.
+* **Detection vs UA-DETRAC ground truth:** recall 0.63/0.87 (small < 40 px: 0.41–0.65; medium/large 0.92–1.00); precision 0.75 is a lower bound (unannotated real vehicles). Tracking: MOTA 0.41/0.49, IDF1 0.69/0.78.
+* **VLM** (14 windows): valid JSON 14/14; key event 4/6; false windows rejected 5/6.
+* **Reports:** 94 % of reported claims cite a CV measurement; 0 unsupported claims reported.
+* **Clean-setup demo:** fresh repo copy + new venv from the lock file + hash-checked weights: 161 passed / 12 skipped; LAPD demo PASSED in 5,583 s (4/4 windows, same track IDs, same 447 privacy masks, report 17/17).
+
 **Software health:**
-* 166 tests pass (49 for Phase 5, 15 for Phase 6);
-* `check_phase2.py` passes 13/13 clips × 17 checks, `check_phase3.py` 13/13 × 15, `check_phase4.py` 13/13 × 14, `check_phase5.py` 13/13 × 16, and `check_phase6.py` 14/14 reports × 17 (13 clips plus the test upload);
-* `run_phase5.py tests`: 66/66 invalid claims rejected.
+* 174 tests pass (49 for Phase 5, 15 for Phase 6, 8 for Phase 7);
+* `check_phase2.py` passes 15/15 clips × 17 checks, `check_phase3.py` 15/15 × 15, `check_phase4.py` 15/15 × 14, `check_phase5.py` 15/15 × 16, and `check_phase6.py` 16/16 reports × 17 (15 clips plus the test upload);
+* `run_phase5.py tests`: 77/77 invalid claims rejected (66 development + 11 held-out).
 
 ## 4. Next steps (in order)
-0. **Now: the owner reviews Phases 4–6.**
-   * Read `docs/PHASE_6_REPORT.md`.
-   * Open a few PDFs (`outputs/<clip>/final_report.pdf`, overview `outputs/phase6_index.html`).
-   * Try the app: `python -m streamlit run app/streamlit_app.py`.
-   * **Phase 7 starts only after the go-ahead.**
-1. **Phase 7 (after go-ahead): evaluation and packaging.**
-   * Metrics per incident type across all stages (descriptive; development clips).
-   * Ideally a few **new, never-tuned clips** to measure honestly.
-   * Final README, a clean-setup demo run on a known sample clip, limitations and future work.
-2. Optional Phase 4 experiments (not blocking):
-   * a prompt without the CV-signal list;
-   * native video input.
+0. **Now: the owner reviews Phase 7.**
+   * Read `docs/PHASE_7_REPORT.md` and `docs/PHASE_7_METRICS.md`.
+   * Confirm the two held-out labels (`data/labels/commons_*.yaml`) and the held-out rows of `data/labels/phase4_review.yaml`.
+1. **Held-out incident clips** (most important gap). Download more CADP clips (000309, 000222, 000087, 000246), label them blind, freeze the labels, then run the frozen pipeline. Needs the owner's go-ahead for the download.
+2. Phase 3 in dense two-wheeler traffic, small-object detection (SAHI), moving-camera compensation: measure only on held-out clips.
+3. Optional VLM experiments: a prompt without CV hints; native video input.
+4. Reviewer actions in the app; authentication before anything is shared; a small user study.
 
-*Done earlier (kept for the record): GPU access; Phase 4 run and the 8B upgrade; Phase 5; Phase 6.*
+*Done earlier (kept for the record): GPU access; Phase 4 and the 8B upgrade; Phases 5, 6 and 7.*
 
 ## 5. Open decisions (owner's call)
 | Decision | Options | Notes |
@@ -120,6 +128,8 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Phase 4 further experiments | no-CV-hint prompt / video input / none | The 8B upgrade is done and adopted (owner approved trying 8B on 2026-12-05). |
 | 000237: second party? | keep `vehicle_object` only / also record a possible vehicle_vehicle contact | A silver car (V16/V33) is at the truck front at ~1.87–2.03 s; contact can't be confirmed. Recorded in that label's `open_question`. |
 | 08PPP (snow skids) | label specific skid events / keep it out of scoring | It is unlabelled and unscored now. |
+| Held-out incident data | download more CADP clips / other dataset / none | Without them held-out recall cannot be measured (Phase 7). |
+| Ultralytics usage sync | leave on / `yolo settings sync=False` | Ultralytics sends anonymous usage events by default; a machine setting, not changed. |
 | Repo visibility | public now / private | The owner plans to make it private later. Advice: no licence file while it may go private; AGPL-3.0 if it stays public (YOLO is AGPL). Going private later doesn't undo existing clones or forks. |
 | Windows username in docs | leave / make paths generic | 2 files (e.g. `accident_reconstruction/README.md`) contain local `C:\Users\...` paths. |
 
@@ -144,21 +154,26 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 ## 7. How to check the project quickly
 From `accident_reconstruction/`, with the venv:
 ```
-python -m pytest -q                  # expect 166 passed
-python scripts/check_phase2.py       # expect 13/13 clips pass all 17 checks
-python scripts/check_phase3.py       # expect 13/13 clips pass all 15 checks
-python scripts/check_phase4.py       # expect 13/13 clips pass all 14 checks
-python scripts/check_phase5.py       # expect 13/13 clips pass all 16 checks
-python scripts/check_phase6.py       # expect 14/14 reports pass all 17 checks
+python -m pytest -q                  # expect 174 passed
+python scripts/check_phase2.py       # expect 15/15 clips pass all 17 checks
+python scripts/check_phase3.py       # expect 15/15 clips pass all 15 checks
+python scripts/check_phase4.py       # expect 15/15 clips pass all 14 checks
+python scripts/check_phase5.py       # expect 15/15 clips pass all 16 checks
+python scripts/check_phase6.py       # expect 16/16 reports pass all 17 checks
+python scripts/eval_phase7.py        # all metrics -> docs/PHASE_7_METRICS.md
+python scripts/fetch_assets.py --check   # weights + demo clip present and hash-verified
+python scripts/demo.py               # known-clip demo (~1.5 h on CPU); --synthetic for a quick check
 python -m streamlit run app/streamlit_app.py   # the app, http://127.0.0.1:8501
-python scripts/run_phase5.py tests   # expect 66/66 invalid claims rejected
-python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
+python scripts/run_phase5.py tests   # expect 77/77 invalid claims rejected
+python scripts/eval_phase3.py        # Phase 3 scores, development clips (--split test|all)
 python scripts/eval_phase5.py        # Phase 5 scores against the labels
 ```
 
 ## 8. Gotchas learned the hard way
 * **OneDrive** syncing `outputs/` uses 2–3 CPU cores and slows long runs; pause it from the tray during heavy jobs.
-* `audit_masks.py --clip-id ...` **overwrites** `outputs/phase1_audit.json` with only those clips. Re-run it on all clips afterwards (`--no-tta`).
+* `audit_masks.py --clip-id ...` now **merges** into `outputs/phase1_audit.json` (it overwrote it before Phase 7). Use `--no-tta` like the existing results.
+* **New clips: run Phase 0 first** (`vet_clips.py` and `preview_clip.py`): vetting decides fixed vs moving camera for Phases 2–3, and Phase 6 needs `input_metadata.json`. `fix_privacy.py` after Phase 3 (the app's pipeline does this itself).
+* **Windows long paths:** a venv in a deep folder fails to install torch 2.15. Keep it short (e.g. `~/venvs/accrecon`) or enable long paths.
 * `draft_labels.py` / `draft_participants.py` no longer overwrite existing files. Approved corrections live in the files themselves (`revision` / `previous` fields).
 * Phase 1 holds masks ±2 frames, except the per-frame `lying_person_follow` masks (a spill there once hid LAPD's pre-impact frame).
 * Some package installs are blocked by the tool-permission system; the owner may need to run them.
@@ -216,4 +231,14 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
     * `check_phase6.py` (17 checks), 15 tests.
   * End-to-end upload job verified (741 s on the CPU). App tabs verified in the browser.
   * Phase 6 audit fixed 9 errors, including the app listening on every network interface (now 127.0.0.1 only). Gate met; 166 tests pass.
+  * **Phase 7 built and audited** (owner go-ahead):
+    * 2 held-out Commons clips (labels frozen by SHA-256 first); the VLM was run on the GPU server for the 2 Chiang Mai windows;
+    * `eval_phase7.py`, `evaluation.py` (UA-DETRAC detection and tracking scores), `fetch_assets.py`, `requirements-lock.txt`, `demo.py`;
+    * the clean-setup demo passed.
+  * Phase 7 audit fixed 13 errors/gaps, notably:
+    * privacy fixes now run inside the app pipeline;
+    * a window without a VLM check is never verified;
+    * `eval_phase5` window matching;
+    * `eval_phase3` split mixing.
+  * Gate met; 174 tests pass.
   * New packages: streamlit, reportlab, pypdf (licences in `docs/LICENSES.md`).

@@ -5,7 +5,8 @@ VLM keyframes. Any face/plate still found there is a candidate miss: it is cropp
 masked keyframe) into outputs/<clip>/phase1/audit/ for manual inspection, and counted.
 
 python scripts/audit_masks.py [--clip-id ...] [--imgsz 1920] [--conf 0.25] [--no-tta]
-Writes outputs/phase1_audit.json and outputs/phase1_index.html (all clips).
+Writes outputs/phase1_audit.json and outputs/phase1_index.html (all clips). With --clip-id only those clips are
+re-audited and merged into the existing file (before 2026-12-05 it overwrote the file with only those clips).
 
 Each hit is classified against the logged masks for that frame (held +/- N, expanded):
   covered   >= 50% of the hit box lies inside a masked region -> the detector is re-finding an
@@ -38,8 +39,11 @@ if __name__ == "__main__":
     cfg = load_config()
     out_root = REPO_ROOT / cfg.project.output_dir
     model = YOLO(str(weights_path(cfg, cfg.privacy["primary"]["weights"])))
-    clips = [r for r in load_manifest(REPO_ROOT / cfg.project.manifest_path) if not a.clip_id or r.clip_id in a.clip_id]
-    audit = {}
+    every = load_manifest(REPO_ROOT / cfg.project.manifest_path)
+    clips = [r for r in every if not a.clip_id or r.clip_id in a.clip_id]
+    # --clip-id UPDATES the existing audit file (other clips keep their results); without it, all clips are redone
+    ap_ = out_root / "phase1_audit.json"
+    audit = json.loads(ap_.read_text(encoding="utf-8")) if a.clip_id and ap_.exists() else {}
     for r in clips:
         kdir = out_root / r.clip_id / "privacy_masked" / "keyframes"
         files = sorted(kdir.glob("frame_*.jpg"))
@@ -81,13 +85,13 @@ if __name__ == "__main__":
         leg = [h for h in unc if h["legible_size"]]
         audit[r.clip_id] = {"keyframes": len(files), "residual_hits": len(hits), "covered_hits": len(hits) - len(unc),
                             "uncovered_hits": len(unc), "uncovered_legible_size": len(leg), "keyframes_with_uncovered": len({h["keyframe"] for h in unc}),
-                            "hits": hits}
+                            "settings": {"imgsz": a.imgsz, "conf": a.conf, "tta": not a.no_tta}, "hits": hits}
         print(r.clip_id, len(files), "keyframes,", len(hits), "hits,", len(unc), "uncovered,", len(leg), "legible-size", flush=True)
     (out_root / "phase1_audit.json").write_text(json.dumps(audit, indent=1), encoding="utf-8")
 
     # index page across clips
     rows = []
-    for r in clips:
+    for r in every:
         sp = out_root / r.clip_id / "phase1" / "summary.json"
         if not sp.exists():
             continue

@@ -713,6 +713,15 @@ def verify_clip(out: Path, cfg, ctx: Optional[Context] = None) -> tuple[Registry
                 v.review = True
                 v.caveat += (f" The VLM calls this window {rec.vlm_incident_type.value}, not "
                              f"{c.incident_type.value}: the type needs review.")
+        if rec is None:
+            # Phase 7 audit: without the VLM nothing has LOOKED at the window; computer-vision signals alone verified
+            # false windows (CPU-only LAPD run: window #1 'supported', 8 factors). No visual check -> human review,
+            # and therefore no contributing factors from this window.
+            v.checks.append("no visual check: the VLM was not run for this window")
+            if v.status in (ClaimStatus.supported, ClaimStatus.partially_supported):
+                v.status, v.review = ClaimStatus.requires_manual_review, True
+                v.caveat += (" No visual check of this window was made (the VLM step was not run): the "
+                             "computer-vision signals alone need human review.")
         if ctx.moving_camera:
             v.checks.append("moving camera: image-space motion is approximate")
             v.review = v.review or v.status != ClaimStatus.insufficient_evidence

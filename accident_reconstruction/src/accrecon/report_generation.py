@@ -26,7 +26,7 @@ DISCLAIMER = (
     "'supported' is consistent with the evidence, not proven. A human reviewer is responsible for any conclusion.")
 REPORTED = (ClaimStatus.supported, ClaimStatus.partially_supported, ClaimStatus.requires_manual_review)
 STATUS_TEXT = {"supported": "supported by the evidence", "partially_supported": "partially supported",
-               "requires_manual_review": "conflicting evidence, needs manual review",
+               "requires_manual_review": "needs manual review (reason in the caveat)",
                "insufficient_evidence": "not established (insufficient evidence)", "unsupported": "unsupported"}
 MAX_IMAGES_PER_WINDOW = 4
 

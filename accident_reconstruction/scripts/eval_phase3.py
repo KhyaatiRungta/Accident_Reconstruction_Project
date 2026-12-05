@@ -38,10 +38,13 @@ def load_ca(clip, ca_dir):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
-def evaluate(ca_dir=None, proposed=None):
+def evaluate(ca_dir=None, proposed=None, split="dev"):
+    """split: 'dev' (default: the tuned clips, as reported in Phase 3), 'test' (Phase 7 held-out) or None (all)."""
     cfg = load_config()
     rows = []
     for m in load_manifest(REPO_ROOT / cfg.project.manifest_path):
+        if split and m.split != split:
+            continue
         lp = REPO_ROOT / "data" / "labels" / f"{m.clip_id}.yaml"
         ca = load_ca(m.clip_id, ca_dir)
         if ca is None or not lp.exists():
@@ -126,12 +129,13 @@ if __name__ == "__main__":
     ap.add_argument("--with-proposed", action="store_true")
     ap.add_argument("--ca-dir")
     ap.add_argument("--tag", default="current")
+    ap.add_argument("--split", default="dev", help="dev (default) | test | all")
     a = ap.parse_args()
     prop = None
     if a.with_proposed:
         prop = yaml.safe_load((REPO_ROOT / "data" / "labels" / "proposed_changes.yaml").read_text(encoding="utf-8"))
         a.tag = a.tag if a.tag != "current" else "proposed_labels"
-    rows, summary = evaluate(REPO_ROOT / a.ca_dir if a.ca_dir else None, prop)
+    rows, summary = evaluate(REPO_ROOT / a.ca_dir if a.ca_dir else None, prop, None if a.split == "all" else a.split)
     out = REPO_ROOT / "outputs"
     name = "phase3_eval.json" if a.tag == "current" else f"phase3_eval_{a.tag}.json"
     (out / name).write_text(json.dumps({"tolerance_s": TOL, "tag": a.tag, "per_clip": rows, "summary": summary},

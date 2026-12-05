@@ -1,7 +1,8 @@
 # Data
 
 * `raw/` — original clips. **Access-controlled, never committed** (see `.gitignore`). Displays use masked outputs (Phase 1+).
-* `labels/` — hand labels in the project's own schema (collision time, participants, event order), one JSON per clip.
+* `labels/` — reference labels in the project's own schema (interval, participants, event order), one YAML file per clip;
+  `phase4_review.yaml` holds the human review of the VLM output per window (used by `scripts/eval_phase7.py`).
 * `manifest.csv` — one row per clip. Columns are defined by `accrecon.schemas.ManifestRow`:
   `clip_id, source, licence, licence_verified, filename, duration_seconds, width, height, fps, scene_type, incident_type, known_label, split, notes`.
 
@@ -35,5 +36,19 @@ Each clip was vetted with `python scripts/vet_clips.py` (camera stability, prope
 | uadetrac_MVI_40773 | no_incident | UA-DETRAC | night traffic | first 500 frames; stability check flags it, most likely headlight glare |
 
 Licences: CADP is research/non-commercial only, must be cited, and must not be redistributed. LAPD clips are public domain as stated on Commons. The UA-DETRAC mirror states CC BY 4.0; the original site's terms were not found.
+
+## Held-out clips (Phase 7, added 2026-12-05)
+Added **after every threshold was frozen** and never used for tuning (`split = test` in the manifest). Each label was
+drafted from a contact sheet of the original video **before** any pipeline stage ran on it, and its SHA-256 is recorded
+in `docs/PHASE_7_REPORT.md`. Built by `python scripts/build_clips.py --only commons_chiangmai_intersection commons_adare_roundabout`.
+
+| clip_id | type | source / licence | what it shows | why it is a hard negative |
+|---|---|---|---|---|
+| commons_chiangmai_intersection | no_incident | Wikimedia Commons, "A intersection with traffic in Chiang Mai, Thailand" by Amada44, **CC BY-SA 4.0** (full 14.5 s) | dense motorcycles and cars turning at a signalised junction | many close two-wheelers; a rider stops in the foreground from ~10.4 s |
+| commons_adare_roundabout | no_incident | Wikimedia Commons, "Adare Roundabout 2016-09-03 08 795" by Chris Light, **CC BY-SA 4.0** (24–44 s) | roundabout entry, camera close to the road | close passes; a truck fills the view at ~12–14.5 s |
+
+No usable held-out **incident** clip was available locally: the remaining CADP frames (000318) start after the crash, the
+other CADP segments are dashcam footage, and the other LAPD releases cut between cameras and add red-circle overlays.
+Held-out incident clips are the main open item (see `docs/PHASE_7_REPORT.md`).
 
 Candidates noted but not used: CADP 000318 and 000309 (cleaner intersection crashes, partly downloaded), 000222 (dump truck tips over), 000087 and 000246 (motorcycle falls). Rejected: handheld Commons traffic clips (camera drifts 16–32 px), and LAPD releases with multiple cameras or red-circle annotations.

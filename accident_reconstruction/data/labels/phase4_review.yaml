@@ -1,0 +1,38 @@
+# Human review of the Phase 4 VLM output (Qwen3-VL-8B, prompt v5), per candidate window, judged against the
+# reference labels. Transcribed from docs/PHASE_4_REPORT.md ("Upgrade to Qwen3-VL-8B"); used by
+# scripts/eval_phase7.py. status: draft (assistant-drafted review, owner to confirm).
+#
+# window: true      = the labelled incident;   false = no incident in this window;
+#         aftermath = after the labelled incident (000351 #2, #4: rider already down)
+# key_event_correct: the decisive contact or fall is stated, with the right road users and roughly the right time.
+status: draft
+drafted_by: assistant
+model: Qwen/Qwen3-VL-8B-Instruct@0c351dd
+prompt_version: v5
+windows:
+  - {clip_id: cadp_000198, rank: 1, window: true, truth_type: vehicle_vru, key_event_correct: true,
+     note: "'boxes touching' 1.43-1.63 s and 'pedestrian lying on the road'"}
+  - {clip_id: cadp_000264, rank: 1, window: true, truth_type: single_vehicle, key_event_correct: true,
+     note: "falling/sliding 1.8-2.2 s then lying; onset ~0.5 s late"}
+  - {clip_id: cadp_000339, rank: 1, window: true, truth_type: vehicle_vru, key_event_correct: false,
+     note: "type 'unclear', no timeline"}
+  - {clip_id: cadp_000351, rank: 1, window: true, truth_type: vehicle_vru, key_event_correct: false,
+     note: "type 'no_incident': describes traffic only"}
+  - {clip_id: cadp_0IPAgFHyRVI, rank: 1, window: true, truth_type: vehicle_vehicle, key_event_correct: true,
+     note: "contact 2.17 s (~0.4 s late); one event naming injury blocked by the validator"}
+  - {clip_id: lapd_NR24259dc, rank: 4, window: true, truth_type: vehicle_vru, key_event_correct: true,
+     note: "'makes contact' 5.34-5.74 s and 'lying on the road' (impact itself hidden by a freeze)"}
+  - {clip_id: lapd_NR24259dc, rank: 1, window: false, truth_type: no_incident, key_event_correct: null, note: "rejected"}
+  - {clip_id: lapd_NR24259dc, rank: 2, window: false, truth_type: no_incident, key_event_correct: null,
+     note: "overcall: approach before the impact called vehicle_vehicle"}
+  - {clip_id: lapd_NR24259dc, rank: 3, window: false, truth_type: no_incident, key_event_correct: null, note: "rejected"}
+  - {clip_id: cadp_000351, rank: 3, window: false, truth_type: no_incident, key_event_correct: null, note: "rejected"}
+  - {clip_id: cadp_000351, rank: 2, window: aftermath, truth_type: vehicle_vru, key_event_correct: null,
+     note: "aftermath of the real crash; plausible description"}
+  - {clip_id: cadp_000351, rank: 4, window: aftermath, truth_type: vehicle_vru, key_event_correct: null,
+     note: "'V76 lying on the road' correct; still says the upright rider B5 falls (wrong ID)"}
+  # Phase 7 held-out clip (no incident): both windows are false Phase 3 candidates; judged from the label only
+  - {clip_id: commons_chiangmai_intersection, rank: 1, window: false, truth_type: no_incident, key_event_correct: null,
+     note: "held-out; rejected (no events)"}
+  - {clip_id: commons_chiangmai_intersection, rank: 2, window: false, truth_type: no_incident, key_event_correct: null,
+     note: "held-out; rejected, but 8 events describe ordinary traffic (one duplicate, box mismatches)"}

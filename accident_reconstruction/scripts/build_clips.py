@@ -3,6 +3,8 @@
 1. CADP 'automatic/segments' pieces joined into continuous clips (lossless stream copy).
 2. CADP 'extracted_frames' JPG sequences (fps ASSUMED, undocumented by CADP).
 3. UA-DETRAC JPG sequences (25 fps, documented) for no-incident traffic.
+4. Wikimedia Commons fixed-camera traffic videos (CC BY-SA 4.0), cut to a fixed span and re-encoded.
+   These are the Phase 7 HELD-OUT clips: added after every threshold was frozen, never used for tuning.
 
 The CADP Drive cuts each YouTube compilation into short pieces at scene changes. For a
 single fixed-camera view the consecutive pieces are joined back together here.
@@ -54,6 +56,25 @@ UADETRAC_CLIPS = {"uadetrac_MVI_39501": "detrac_69_MVI_39501", "uadetrac_MVI_395
                   "uadetrac_MVI_40773": "detrac_82_MVI_40773"}  # first 500 frames, night
 
 
+COMMONS = ROOT / "data" / "raw" / "commons"
+# clip_id -> (Commons file, start s, end s or None). Spans fixed BEFORE any pipeline run (Phase 7, 2026-12-05).
+COMMONS_CLIPS = {
+    "commons_chiangmai_intersection": ("A_intersection_with_traffic_in_Chiang_Mai,_Thailand.ogv", 0.0, None),
+    # 20 s span (same length as the UA-DETRAC clips) containing the closest pass and the truck that fills the view
+    "commons_adare_roundabout": ("Adare_Roundabout_2016-09-03_08_795.ogv", 24.0, 44.0),
+}
+
+
+def cut_video(src: Path, out: Path, start: float, end: float | None) -> None:
+    """Re-encode a span near-losslessly (H.264 crf 10) at the source's constant frame rate."""
+    import cv2
+    fps = cv2.VideoCapture(str(src)).get(cv2.CAP_PROP_FPS)
+    span = ["-ss", f"{start:.3f}"] + (["-to", f"{end:.3f}"] if end is not None else [])
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(src), *span, "-an",
+                    "-fps_mode", "cfr", "-r", f"{fps:.5f}", "-c:v", "libx264", "-crf", "10", "-pix_fmt", "yuv420p", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+                    str(out)], check=True)
+
+
 def frames_to_video(folder: Path, out: Path, fps: float, pattern: str = "{}.jpg", start: int = 0) -> None:
     """Near-lossless H.264 (crf 10) from a contiguous numbered JPG sequence."""
     n = len(list(folder.glob("*.jpg")))
@@ -92,3 +113,9 @@ if __name__ == "__main__":
         out = ROOT / "data" / "raw" / f"{clip_id}.mp4"
         frames_to_video(UADETRAC / folder, out, UADETRAC_FPS, pattern="img{:05d}.jpg", start=1)
         print(f"wrote {out} ({UADETRAC_FPS} fps, documented)")
+    for clip_id, (name, t0, t1) in COMMONS_CLIPS.items():
+        if not want(clip_id) or not (COMMONS / name).exists():
+            continue
+        out = ROOT / "data" / "raw" / f"{clip_id}.mp4"
+        cut_video(COMMONS / name, out, t0, t1)
+        print(f"wrote {out} ({name}, {t0}-{t1 if t1 is not None else 'end'} s)")
