@@ -29,7 +29,8 @@ event_order:
 - two motorcycles approach each other on the curved road of a roundabout, the dark one from the left, the purple-shirt rider from the right (0-1.1 s)
 - 'contact: the two motorcycles meet side by side (~1.2 s, frame 36) and travel locked together'
 - both motorcycles go down from ~1.5 s (frame 44); both riders and machines lie on the road from ~1.9 s and slide out of view at the lower right
-heldout: true
+heldout: false
+split_history: 'held-out until 2026-12-05 (frozen label, result recorded in docs/PHASE_7_REPORT.md); then moved to development for the Phase 3 recall work (owner approved). The label text is unchanged.'
 drafted_note: 'Phase 7 held-out incident clip (CADP extracted_frames/000246, 86 frames, fps ASSUMED 30). The camera
   appears to pan slightly to follow the riders. Label drafted 2026-12-05 from contact sheets of the original frames
   BEFORE any pipeline stage was run on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. Owner to confirm.'

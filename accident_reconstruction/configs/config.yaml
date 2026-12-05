@@ -141,6 +141,7 @@ incident:
       min_break_size_ratio: 1.3      # re-detected as another class AND size (lying down)
       require_post_event_state_change: true
       min_own_evidence: 2            # of {abrupt stop, widening / re-detection, stays down after moving}
+      two_wheeler_pairs: true        # two two-wheelers can collide with each other (vehicle-vehicle geometry)
       min_vru_vote_share: 0.3        # a 'car' track with >= 30% person / two-wheeler votes is a rider or bike
                                      # (lying or merged with its rider); overlapping / handover rider tracks = one
     vehicle_object:

@@ -28,7 +28,8 @@ event_order:
 - a dark SUV enters the junction from the lower left while two white sedans turn across it from the right (~2.5-2.8 s)
 - 'contact: the front of the rear white sedan meets the side of the dark SUV (~2.87 s, frame 86)'
 - the SUV is pushed and spins towards the far left lane with dust/smoke; it ends stopped near the median (~3.3-6 s)
-heldout: true
+heldout: false
+split_history: 'held-out until 2026-12-05 (frozen label, result recorded in docs/PHASE_7_REPORT.md); then moved to development for the Phase 3 recall work (owner approved). The label text is unchanged.'
 drafted_note: 'Phase 7 held-out incident clip (CADP extracted_frames/000309, 211 frames, fps ASSUMED 30). Label drafted
   2026-12-05 from contact sheets of the original frames BEFORE any pipeline stage was run on it; frozen by SHA-256 in
   docs/PHASE_7_REPORT.md. Owner to confirm.'

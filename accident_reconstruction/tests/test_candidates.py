@@ -274,3 +274,39 @@ def test_partner_reaction_borrowed_through_an_ambiguous_link_does_not_make_a_col
     assert any(x.name == "contact" and set(x.track_ids) == {"V1", "V2"} for x in sig)   # the image contact exists
     cands = build_candidates(kin, sig, links, s, 4.0, SIZE)
     assert all(c.incident_type != IncidentType.vehicle_vehicle for c in cands), [c.incident_type for c in cands]
+
+
+def _bike(tid, x0, vx, stop_at=None, falls_at=None, fall_dx=-60, frames=range(0, 100)):
+    """A motorcycle (box 60 wide x 70 high, bottom at y=300) moving horizontally at vx px/frame; after falls_at it
+    lies on the road (box 100 wide x 35 high, starting fall_dx px from where it stopped)."""
+    def box(f):
+        g = min(f, stop_at) if stop_at is not None else f
+        x = x0 + vx * g
+        if falls_at is not None and f >= falls_at:  # down on the road: wide and low
+            return (x + fall_dx, 300 - 35, x + fall_dx + 100, 300)
+        return (x, 230, x + 60, 300)
+    return _track(tid, "motorcycle", frames, box)
+
+
+def test_two_motorcycles_colliding_make_contact_and_a_candidate():
+    """Recall work (Phase 7): a pair of two-wheelers used to be skipped by the contact rule (no car / bus / truck)."""
+    from accrecon.config import load_config as lc
+    # they meet at frame ~45 and stop overlapping by IoU ~0.25 (not merged into one road user as rider + bike)
+    recs = _bike("B1", 300, 6, stop_at=48, falls_at=52, fall_dx=-60) + _bike("B2", 720, -2, stop_at=48, falls_at=52, fall_dx=20)
+    s = settings(lc().incident)
+    kin = kinematics(recs, FPS, s["kinematics"])
+    contacts = [x for x in contact_signals(kin, s, SIZE, []) if x.name == "contact"]
+    assert contacts and set(contacts[0].track_ids) == {"B1", "B2"}
+    sig = track_signals(kin, s, SIZE) + contacts
+    c = build_candidates(kin, sig, [], s, 4.0, SIZE)
+    assert c and c[0].incident_type == IncidentType.vehicle_vru and {"B1", "B2"} <= {p.id for p in c[0].participants}
+    s["rules"]["vehicle_vru"] = {**s["rules"]["vehicle_vru"], "two_wheeler_pairs": False}   # the old behaviour
+    assert not [x for x in contact_signals(kin, s, SIZE, []) if x.name == "contact"]
+
+
+def test_two_motorcycles_riding_side_by_side_make_no_candidate():
+    recs = _bike("B1", 300, 6) + _bike("B2", 340, 6)    # overlapping boxes, same speed, nobody falls or stops
+    s = settings(load_config().incident)
+    kin = kinematics(recs, FPS, s["kinematics"])
+    sig = track_signals(kin, s, SIZE) + contact_signals(kin, s, SIZE, [])
+    assert not build_candidates(kin, sig, [], s, 4.0, SIZE)

@@ -279,6 +279,10 @@ def contact_signals(kin: dict[str, dict], s: dict, frame_size: tuple[int, int] =
             f0 = min(f0, int(l["from_frame"]) - 2)
         born[tid] = f0
         born_at_edge[tid] = bool(b0[0] <= m or b0[1] <= m or b0[2] >= W_ - m or b0[3] >= H_ - m) or cur != tid
+    # two-wheelers can collide with each other (two motorcycles): judged with the vehicle-vehicle geometry
+    # (recall work, Phase 7: before, a pair without a car/bus/truck was never checked)
+    tw = {tid: tid[0] != "P" and is_vru(tid, votes, min_share) for tid in kin}
+    tw_pairs = bool(rules.get("vehicle_vru", {}).get("two_wheeler_pairs", False))
     state = {}                                 # (a, b) -> in contact at the previous frame
     out = []
     for f in sorted(at):
@@ -288,7 +292,8 @@ def contact_signals(kin: dict[str, dict], s: dict, frame_size: tuple[int, int] =
         for x in range(len(ids)):
             for y in range(x + 1, len(ids)):
                 a, b = ids[x], ids[y]
-                if not (veh[a] or veh[b]):
+                pair_vv = (veh[a] and veh[b]) or (tw_pairs and tw[a] and tw[b])
+                if not (veh[a] or veh[b] or pair_vv):
                     continue
                 ka, kb = kin[a], kin[b]
                 ia, ib = here[a], here[b]
@@ -301,7 +306,7 @@ def contact_signals(kin: dict[str, dict], s: dict, frame_size: tuple[int, int] =
                 # depth check on the ground points (box bottoms): boxes that overlap in the image but stand
                 # at clearly different distances from the camera are occlusion, not contact
                 ha, hb = ba[3] - ba[1], bb[3] - bb[1]
-                if veh[a] and veh[b]:
+                if pair_vv:
                     if abs(ba[3] - bb[3]) > depth_vv * max(ha, hb):
                         continue
                     small = min((ba[2] - ba[0]) * ha, (bb[2] - bb[0]) * hb)
@@ -325,7 +330,7 @@ def contact_signals(kin: dict[str, dict], s: dict, frame_size: tuple[int, int] =
                     continue
                 # vehicle-vehicle: both must be established road users (seen >= min_age before, or entering at
                 # the border); a box appearing next to a vehicle just before 'contact' is a fragment of it
-                if veh[a] and veh[b] and any(
+                if pair_vv and any(
                         f - born[q] < min_age_frames and not born_at_edge[q] for q in (a, b)):
                     continue
                 if max(ka["speed"][ia], kb["speed"][ib]) < vmin:
@@ -493,8 +498,10 @@ def build_candidates(kin: dict[str, dict], signals: list[Signal], links: list[di
                   sg.name == "shape_change_across_break" and (sg.value or 0) >= brk - 1e-9))],
               "contact": [sg for sg in contacts if near(sg, -0.7, 0.3)]}
         if vru_pivot:   # a person / rider incident needs a real vehicle on the other side (not its own bike box)
+            # ... or, for a two-wheeler, another two-wheeler (not its own rider: companions are in `group`)
+            other = ("vehicle", "two_wheeler") if (x[0] != "P" and vr.get("two_wheeler_pairs", False)) else ("vehicle",)
             ev["contact"] = [sg for sg in ev["contact"]
-                             if any(kind(i, votes) == "vehicle" for i in set(sg.track_ids) - group)]
+                             if any(kind(i, votes) in other for i in set(sg.track_ids) - group)]
         partners = {i for sg in ev["contact"] for i in sg.track_ids} - group
         pgroup = set().union(*[_chain(p, links, mls, mutual_only=True) for p in partners]) - group if partners else set()
         # the other road user's reaction must be unambiguously ITS OWN: a break link counts only if the partner
