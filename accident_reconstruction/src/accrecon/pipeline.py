@@ -26,7 +26,7 @@ STAGES = [("phase0", "Video check and metadata"), ("phase1", "Frames and privacy
           ("phase4", "VLM reconstruction"), ("phase5", "Verification and contributing factors"),
           ("phase6", "Final report")]
 ALLOWED_EXT = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
-MAX_BYTES = 500 * 1024 * 1024
+MAX_BYTES = 200 * 1024 * 1024        # = Streamlit's default upload limit (server.maxUploadSize)
 
 
 def jobs_root(cfg=None) -> Path:

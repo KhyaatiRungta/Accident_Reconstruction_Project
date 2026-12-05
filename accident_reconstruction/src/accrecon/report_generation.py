@@ -104,6 +104,8 @@ def build_final_report(out: Path) -> FinalReport:
                                       caption=f"{e}: window #{cand.rank}, masked frame {r.frame_id} at "
                                               f"{r.timestamp_seconds:.2f} s, tracks {', '.join(r.track_ids) or 'none'}"))
     omitted = list(dict.fromkeys(omitted))
+    # windows stay in Phase 3 rank order: re-ordering by verdict was tried and rejected, because it promoted a known
+    # false verification (000351 #2) above the real event awaiting review; the report adds no ranking of its own
 
     summary = []
     if not ca.candidates:

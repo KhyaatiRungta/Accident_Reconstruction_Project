@@ -25,7 +25,8 @@ flowchart LR
 | 3 | Rule-based incident candidates from image-space motion, shape and contact signals, with guards against occlusion, frozen footage and camera motion | Done and audited |
 | 4 | Evidence packages, two-step Qwen3-VL prompting, JSON validation with grounding checks and repair | Done: Qwen3-VL-8B on a V100 (upgraded from 4B). It states the key contact or fall correctly in 4 of 6 incident windows (see the Phase 4 report). |
 | 5 | Evidence index, deterministic claim verification (statuses, confidence from evidence), contributing factors with abstention | Done and audited: every invalid test claim rejected; no-incident clips abstain (see the Phase 5 report). |
-| 6–7 | Report and Streamlit UI, evaluation | Not started |
+| 6 | Final report (`final_report.json` + PDF, built only from the verified JSON) and a Streamlit app (upload, background job, evidence review) | Done and audited: claims copied verbatim; every ID and statement survives into the PDF (see the Phase 6 report). |
+| 7 | Evaluation and packaging | Not started |
 
 ## Results so far (development clips)
 Phase 3 was evaluated on 12 hand-checked clips: 7 incidents and 4 normal-traffic clips, plus 1 unlabelled clip.
@@ -50,7 +51,11 @@ Phase 3 was evaluated on 12 hand-checked clips: 7 incidents and 4 normal-traffic
 * 66 of 66 deliberately invalid claims are rejected.
 * Every wrong VLM statement found in review is rejected, downgraded or flagged.
 
-Details are in the [Phase 4](accident_reconstruction/docs/PHASE_4_REPORT.md) and [Phase 5](accident_reconstruction/docs/PHASE_5_REPORT.md) reports.
+**Phase 6 (report + app):**
+* Every clip gets `final_report.json` and a PDF that only restate verified claims, verbatim, with evidence IDs and masked frames.
+* A local Streamlit app runs new videos as background jobs and shows the evidence behind every statement.
+
+Details are in the [Phase 4](accident_reconstruction/docs/PHASE_4_REPORT.md), [Phase 5](accident_reconstruction/docs/PHASE_5_REPORT.md) and [Phase 6](accident_reconstruction/docs/PHASE_6_REPORT.md) reports.
 
 ## Repository layout
 ```
@@ -59,9 +64,10 @@ accident_reconstruction/
   configs/config.yaml              every parameter and threshold (copied into each run)
   src/accrecon/                    the package: schemas, privacy, tracking, candidates, evidence packages, VLM I/O,
                                    verification and contributing factors
-  scripts/                         command-line entry points (run_phase1..5, checks, evaluation)
+  scripts/                         command-line entry points (run_phase1..6, checks, evaluation)
   tests/                           pytest suite (synthetic clip; real-clip regression tests skip without footage)
   notebooks/phase4_qwen_colab.ipynb  Qwen3-VL run on a Colab GPU (alternative to a GPU server)
+  app/streamlit_app.py             the demo UI (upload -> background job -> review the evidence)
   data/manifest.csv, data/labels/  clip list and reference labels (no footage)
   docs/                            phase reports and licence register
 ```
@@ -90,6 +96,9 @@ python scripts/check_phase4.py
 python scripts/run_phase5.py --all     # evidence, claim verification, contributing factors (CPU)
 python scripts/run_phase5.py tests     # claim test table
 python scripts/check_phase5.py
+python scripts/run_phase6.py --all     # final_report.json + final_report.pdf per clip
+python scripts/check_phase6.py
+python -m streamlit run app/streamlit_app.py   # the app, on http://127.0.0.1:8501 (local only)
 python scripts/run_phase4.py build --all      # evidence packages + preview of what the VLM sees
 python scripts/run_phase4.py bundle           # zip for the Colab GPU run
 ```

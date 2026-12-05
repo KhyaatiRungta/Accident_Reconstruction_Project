@@ -7,6 +7,10 @@
 | YOLO-World v2 `yolov8s-worldv2.pt` (Phase 3 open-vocabulary objects) | AGPL-3.0 (Ultralytics) | Ultralytics GitHub release (2026-12-02) | Same AGPL caveat as the other Ultralytics weights. |
 | CLIP text encoder for YOLO-World (`ultralytics/CLIP` fork of OpenAI CLIP) | MIT | pip from GitHub; ViT-B/32 cached in `venvs/weights/weights/clip` | No restriction. |
 | Qwen3-VL-4B-Instruct | Apache-2.0 | Hugging Face, not gated | No restriction for research. |
+| Qwen3-VL-8B-Instruct (Phase 4 model since 2026-12-05) | Apache-2.0 (model card, commit 0c351dd) | Hugging Face, not gated | No restriction for research. |
+| Streamlit (Phase 6 UI) | Apache-2.0 (package metadata) | pip | No restriction. |
+| ReportLab (Phase 6 PDF) | BSD (package metadata) | pip | No restriction. |
+| pypdf (Phase 6 PDF check) | BSD-3-Clause (package metadata) | pip | No restriction. |
 | OpenCV Zoo YuNet (face fallback) | MIT | GitHub ONNX files | No restriction. |
 | Intel license-plate-recognition | MIT (bundled YOLOv8 + PaddleOCR parts: licence not stated) | HF export script | Use plate **localization only**, never OCR. Bundled parts need checking before use. |
 | CADP dataset | Non-commercial, research only; other use needs authors' permission. Videos are YouTube-sourced. | Google Drive (frames), annotations JSON, docs | Research use only. **Do not redistribute clips.** |

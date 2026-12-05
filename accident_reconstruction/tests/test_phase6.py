@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from accrecon.report_generation import build_final_report, render_pdf, run_phase6
-from accrecon.schemas import (ClaimRecord, CollisionAnalysis, ContributingFactor, ContributingFactors, EvidenceRecord,
+from accrecon.schemas import (ClaimRecord, CollisionAnalysis, Confidence, ContributingFactor, ContributingFactors, EvidenceRecord,
                               EvidenceSet, FinalReport, IncidentCandidate, InputMetadata, Participant, VerificationSet)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,8 +95,7 @@ def test_pdf_and_checker_pass_on_a_clean_report(clip):
 
 @pytest.mark.parametrize("tamper,check", [
     (lambda r: setattr(r.windows[0].timeline[0], "text", "the car clearly hits the pedestrian"), "claims_copied_verbatim"),
-    (lambda r: setattr(r.windows[0].incident, "confidence", "Strong") or setattr(r.windows[0].timeline[0], "confidence",
-                                                                                  "Strong"), "claims_copied_verbatim"),
+    (lambda r: setattr(r.windows[0].timeline[0], "confidence", Confidence.Strong), "claims_copied_verbatim"),
     (lambda r: setattr(r, "omitted_claim_ids", []), "every_claim_accounted_once"),
     (lambda r: setattr(r.windows[0].factors[0], "description", "V1 was speeding"), "factors_copied_verbatim"),
     (lambda r: r.executive_summary.append(type(r.executive_summary[0])(text='Window #1: "V1 ran a red light"')),

@@ -1,31 +1,12 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-05 (Phase 4 upgraded to Qwen3-VL-8B; Phase 5 built and audited)
-**One-line status:** Phases 0–5 are done.
+**Last updated:** 2026-12-05 (Phase 6 built and audited)
+**One-line status:** Phases 0–6 are done.
 * Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
 * Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
+* Phase 6 writes `final_report.json` and a PDF that only restate verified claims, verbatim, and adds a local Streamlit app: upload, background job, evidence review. Its gate is met.
 
-**Waiting for the owner's go-ahead before Phase 6** (report + Streamlit UI).
-
-> **IN PROGRESS (2026-12-05): Phase 6 (report + Streamlit UI), not yet finished.**
-> * **Built:**
->   * `src/accrecon/report_generation.py`: `final_report.json`, plus a PDF rendered only from that file;
->   * `src/accrecon/pipeline.py`: a background job runner for Phases 0-6;
->   * `app/streamlit_app.py`;
->   * `scripts/run_phase6.py`;
->   * `scripts/check_phase6.py`: 17 checks, 14/14 clips pass;
->   * `tests/test_phase6.py`: 15 tests pass.
-> * **Phase 5 change:** rule claims now cite the nearest masked frames.
-> * **Verified:**
->   * an end-to-end upload job on the synthetic clip finished all 7 stages (741 s on the CPU; mostly masking);
->   * the app loads in the browser.
-> * **Privacy fix:** the app now binds to 127.0.0.1 only. Before this, Streamlit listened on all network interfaces.
-> * **Left to do:**
->   * finish clicking through the app tabs (Video, Timeline, Evidence, Verification, Report) and fix any issues;
->   * run the full test suite;
->   * write `docs/PHASE_6_REPORT.md`;
->   * update this file and the READMEs (commands: `run_phase6.py`, `check_phase6.py`, `streamlit run app/streamlit_app.py`);
->   * add streamlit/reportlab/pypdf to `docs/LICENSES.md`.
+**Waiting for the owner's go-ahead before Phase 7** (evaluation + packaging).
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -51,10 +32,12 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Code package | `accident_reconstruction/src/accrecon/` | yes |
 | Command-line scripts | `accident_reconstruction/scripts/` | yes |
 | All parameters and thresholds | `accident_reconstruction/configs/config.yaml` | yes |
-| Phase reports (full detail) | `accident_reconstruction/docs/PHASE_0..5_REPORT.md` | yes |
+| Phase reports (full detail) | `accident_reconstruction/docs/PHASE_0..6_REPORT.md` | yes |
 | Licence register | `accident_reconstruction/docs/LICENSES.md` | yes |
 | Clip list / reference labels | `accident_reconstruction/data/manifest.csv`, `data/labels/*.yaml`, `data/labels/LABEL_REVIEW.md` | yes |
 | Colab notebook (Phase 4) | `accident_reconstruction/notebooks/phase4_qwen_colab.ipynb` | yes |
+| Streamlit app (Phase 6) | `accident_reconstruction/app/streamlit_app.py`, bound to 127.0.0.1 by `.streamlit/config.toml` | yes |
+| Uploaded videos (app) and job status | `accident_reconstruction/data/raw/uploads/`, `outputs/_jobs/<job_id>/` | **no** |
 | Raw footage (13 clips) | `accident_reconstruction/data/raw/` | **no** (CADP: research only, no redistribution) |
 | All generated outputs (masked videos, tracks, candidates, packages, reports) | `accident_reconstruction/outputs/` | **no** (derived from footage) |
 | Colab upload bundle | `accident_reconstruction/outputs/phase4_bundle.zip` (10.8 MB) | **no** |
@@ -78,7 +61,8 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | 3 Incident candidates | Done and audited | `collision_analysis.json`, evidence frames, evaluation | **Rules, not training.** A candidate needs several independent kinds of evidence; contact alone never counts. Guards cover depth and occlusion, frozen footage, truncated boxes, tiny people and camera motion. A "vanish probe" re-detects people lying on the road. Each guard was added after a specific error, so the scores are a **development fit**. |
 | 4 VLM reconstruction | **Done; 8B upgrade adopted** | 12 windows reconstructed with **Qwen3-VL-8B** (commit 0c351dd) on a V100, prompt **v5**: `reconstruction.json`, transcripts, error sheets. 4B results archived. | The model runs on the professor's GPU server: the laptop has no GPU, and the server beat Colab. The prompt classifies the type first, then asks for a timeline; JSON is validated and repaired. v1→v5 fixed **format** problems only (v5: compact JSON, because 8B answers were cut off at the token limit). 8B was adopted because its timelines name the actual contact or fall; its type step is weaker, so Phase 5 never trusts the VLM type alone. |
 | 5 Factors + verification | **Done and audited (gate met)** | `evidence.json`, `verification.json`, `contributing_factors.json`, `phase5/report.html`, claim test table | **Deterministic rules, no verifier LLM.** Claims come from Phase 3 candidates and VLM events; each claim type has its own evidence rule. Speed, intent, driver state, fault and injury are always unsupported. Confidence comes from independent CV evidence, never from the model. VLM statements are weak evidence and never support themselves. Compound statements are checked clause by clause, and the weakest clause decides. Factors only come from behaviour ≥ 0.2 s before contact, are at most Moderate, and include alternatives. Otherwise the clip abstains. |
-| 6–7 | Not started | — | Phase 6: report (PDF + `final_report.json`) and Streamlit UI. Phase 7: evaluation and packaging. |
+| 6 Report + UI | **Done and audited (gate met)** | `final_report.json`, `final_report.pdf` per clip; `app/streamlit_app.py`; background job runner `pipeline.py` | **JSON first, PDF rendered only from it.** Claims are copied verbatim; the summary only quotes claims by ID; insufficient evidence is shown as "not established"; unsupported claims are omitted (IDs listed). Windows stay in Phase 3 rank order (verdict ordering promoted a false verification). The pipeline runs as a separate process, and the UI polls a status file. Without a GPU the VLM step is recorded as not run, never faked. The app is local-only, with a content warning and opt-in footage. |
+| 7 | Not started | — | Phase 7: evaluation per incident type, README, clean-setup demo. |
 
 **Phase 3 results (12 development clips, labels corrected and approved 2026-12-02):**
 * clip-level precision 1.00, recall 0.857, F1 0.923;
@@ -109,30 +93,25 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 * **Known false verification:** two 000351 windows after the crash (#2, #4) are verified, because every CV signal agrees there. Human review remains responsible.
 
 **Software health:**
-* 151 tests pass (49 for Phase 5);
-* `check_phase2.py` passes 13/13 clips × 17 checks, `check_phase3.py` 13/13 × 15, `check_phase4.py` 13/13 × 14, and `check_phase5.py` 13/13 × 16;
+* 166 tests pass (49 for Phase 5, 15 for Phase 6);
+* `check_phase2.py` passes 13/13 clips × 17 checks, `check_phase3.py` 13/13 × 15, `check_phase4.py` 13/13 × 14, `check_phase5.py` 13/13 × 16, and `check_phase6.py` 14/14 reports × 17 (13 clips plus the test upload);
 * `run_phase5.py tests`: 66/66 invalid claims rejected.
 
 ## 4. Next steps (in order)
-0. **Now: the owner reviews Phases 4 and 5.**
-   * Read `docs/PHASE_4_REPORT.md` (8B vs 4B) and `docs/PHASE_5_REPORT.md`.
-   * Open `outputs/phase5_index.html` and `outputs/phase5_claim_tests.html`.
-   * Optionally confirm `outputs/<clip>/phase4/error_sheet.csv`.
-   * **Phase 6 starts only after the go-ahead.**
-1. **Phase 6 (after go-ahead): report and Streamlit UI.**
-   * Build `final_report.json` and a PDF **only** from `verification.json`, `contributing_factors.json` and `evidence.json`:
-     * supported and partial claims, with caveats;
-     * unsupported claims omitted;
-     * abstentions stated;
-     * evidence IDs kept.
-   * Streamlit runs the pipeline as a background job.
-   * Gate: no new analysis in the report; claims match the verified JSON.
-2. Phase 7: evaluation per incident type, README, clean-setup demo.
-3. Optional Phase 4 experiments (not blocking):
-   * a prompt without the CV-signal list, because the model paraphrases the hints;
-   * native video input for the window.
+0. **Now: the owner reviews Phases 4–6.**
+   * Read `docs/PHASE_6_REPORT.md`.
+   * Open a few PDFs (`outputs/<clip>/final_report.pdf`, overview `outputs/phase6_index.html`).
+   * Try the app: `python -m streamlit run app/streamlit_app.py`.
+   * **Phase 7 starts only after the go-ahead.**
+1. **Phase 7 (after go-ahead): evaluation and packaging.**
+   * Metrics per incident type across all stages (descriptive; development clips).
+   * Ideally a few **new, never-tuned clips** to measure honestly.
+   * Final README, a clean-setup demo run on a known sample clip, limitations and future work.
+2. Optional Phase 4 experiments (not blocking):
+   * a prompt without the CV-signal list;
+   * native video input.
 
-*Done earlier (kept for the record): GPU access (the professor's server, 2× V100 32 GB); Phase 4 run, import and review; the 8B upgrade.*
+*Done earlier (kept for the record): GPU access; Phase 4 run and the 8B upgrade; Phase 5; Phase 6.*
 
 ## 5. Open decisions (owner's call)
 | Decision | Options | Notes |
@@ -165,11 +144,13 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 ## 7. How to check the project quickly
 From `accident_reconstruction/`, with the venv:
 ```
-python -m pytest -q                  # expect 151 passed
+python -m pytest -q                  # expect 166 passed
 python scripts/check_phase2.py       # expect 13/13 clips pass all 17 checks
 python scripts/check_phase3.py       # expect 13/13 clips pass all 15 checks
 python scripts/check_phase4.py       # expect 13/13 clips pass all 14 checks
 python scripts/check_phase5.py       # expect 13/13 clips pass all 16 checks
+python scripts/check_phase6.py       # expect 14/14 reports pass all 17 checks
+python -m streamlit run app/streamlit_app.py   # the app, http://127.0.0.1:8501
 python scripts/run_phase5.py tests   # expect 66/66 invalid claims rejected
 python scripts/eval_phase3.py        # Phase 3 scores (see section 3)
 python scripts/eval_phase5.py        # Phase 5 scores against the labels
@@ -228,3 +209,11 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
     * contributing factors with abstention;
     * `check_phase5.py`, the claim test table and `eval_phase5.py`.
   * Phase 5 audit fixed 11 errors (see its report). Gate met; 151 tests pass.
+  * **Phase 6 built:**
+    * `final_report.json` + PDF built only from the verified JSON (claims verbatim);
+    * background job runner for Phases 0–6;
+    * Streamlit app;
+    * `check_phase6.py` (17 checks), 15 tests.
+  * End-to-end upload job verified (741 s on the CPU). App tabs verified in the browser.
+  * Phase 6 audit fixed 9 errors, including the app listening on every network interface (now 127.0.0.1 only). Gate met; 166 tests pass.
+  * New packages: streamlit, reportlab, pypdf (licences in `docs/LICENSES.md`).

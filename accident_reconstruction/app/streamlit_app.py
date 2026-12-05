@@ -150,7 +150,7 @@ else:
             kind = st.radio("Video", ["Privacy-masked", "Tracking overlay (IDs)"], horizontal=True)
             vp = d / ("anonymized_video.mp4" if kind == "Privacy-masked" else "tracking_video.mp4")
             if vp.exists():
-                st.video(str(vp), start_time=int(t))
+                st.video(str(vp), start_time=float(t))
             else:
                 st.info("Video not available.")
             for w in rep["windows"]:
