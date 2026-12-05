@@ -13,7 +13,18 @@ confidence: high
 participant_boxes:
 - {role: dark motorcycle with rider entering from the left, frame: 30, box: [135, 180, 197, 230]}
 - {role: motorcycle with a purple-shirted rider coming from the right, frame: 30, box: [218, 175, 250, 230]}
-participants: []
+participants:
+- - B2
+- - B1
+participants_mapped:
+- role: dark motorcycle with rider entering from the left
+  frame: 30
+  track: B2
+  iou: 0.57
+- role: motorcycle with a purple-shirted rider coming from the right
+  frame: 30
+  track: B1
+  iou: 0.738
 event_order:
 - two motorcycles approach each other on the curved road of a roundabout, the dark one from the left, the purple-shirt rider from the right (0-1.1 s)
 - 'contact: the two motorcycles meet side by side (~1.2 s, frame 36) and travel locked together'

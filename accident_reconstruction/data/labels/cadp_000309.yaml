@@ -12,7 +12,18 @@ confidence: high
 participant_boxes:
 - {role: dark SUV travelling left to right across the junction, frame: 84, box: [545, 435, 705, 560]}
 - {role: white sedan turning across its path (the rear one of two white cars), frame: 84, box: [715, 420, 975, 530]}
-participants: []
+participants:
+- - V5
+- []
+participants_mapped:
+- role: dark SUV travelling left to right across the junction
+  frame: 84
+  track: V5
+  iou: 0.867
+- role: white sedan turning across its path (the rear one of two white cars)
+  frame: 84
+  track: null
+  iou: 0.153
 event_order:
 - a dark SUV enters the junction from the lower left while two white sedans turn across it from the right (~2.5-2.8 s)
 - 'contact: the front of the rear white sedan meets the side of the dark SUV (~2.87 s, frame 86)'

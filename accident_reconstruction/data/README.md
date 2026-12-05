@@ -47,8 +47,20 @@ in `docs/PHASE_7_REPORT.md`. Built by `python scripts/build_clips.py --only comm
 | commons_chiangmai_intersection | no_incident | Wikimedia Commons, "A intersection with traffic in Chiang Mai, Thailand" by Amada44, **CC BY-SA 4.0** (full 14.5 s) | dense motorcycles and cars turning at a signalised junction | many close two-wheelers; a rider stops in the foreground from ~10.4 s |
 | commons_adare_roundabout | no_incident | Wikimedia Commons, "Adare Roundabout 2016-09-03 08 795" by Chris Light, **CC BY-SA 4.0** (24–44 s) | roundabout entry, camera close to the road | close passes; a truck fills the view at ~12–14.5 s |
 
-No usable held-out **incident** clip was available locally: the remaining CADP frames (000318) start after the crash, the
-other CADP segments are dashcam footage, and the other LAPD releases cut between cameras and add red-circle overlays.
-Held-out incident clips are the main open item (see `docs/PHASE_7_REPORT.md`).
+### Held-out incident clips (CADP, added 2026-12-05 after the owner's go-ahead)
+Downloaded from the CADP Drive (`Dataset/manual/extracted_frames/<id>/N.jpg`) into `data/raw/cadp/frames/`. Built
+with `python scripts/build_clips.py --only cadp_frames_000309 cadp_frames_000222 cadp_frames_000246` (**fps assumed
+30**). Labels were drafted from contact sheets of the original frames and **committed before any stage ran** (commit
+`8d90382`). Road users are fixed by a box in one frame, and `scripts/map_participants.py` turned those boxes into
+track IDs after Phase 2 (append-only; the frozen text is unchanged).
 
-Candidates noted but not used: CADP 000318 and 000309 (cleaner intersection crashes, partly downloaded), 000222 (dump truck tips over), 000087 and 000246 (motorcycle falls). Rejected: handheld Commons traffic clips (camera drifts 16–32 px), and LAPD releases with multiple cameras or red-circle annotations.
+| clip_id | type | what it shows | why it is hard |
+|---|---|---|---|
+| cadp_000309 | vehicle_vehicle | red-light camera, Knoxville: a white sedan turning across the junction strikes a dark SUV (~2.9 s), which spins | two white cars overlap just before the impact |
+| cadp_000222 | vehicle_vehicle | two dump trucks collide (~1.3–2.0 s) and both overturn, spilling their load | the contact is hidden behind the white truck |
+| cadp_000246 | vehicle_vru | two motorcycles collide at a roundabout (~1.2 s); both riders fall | two-wheeler against two-wheeler; 400×296 |
+
+**Excluded before any run: CADP 000087.** It has only 43 frames at 320×160, a panning camera, and cars moving about
+35 px per frame, so its real frame rate is roughly 3–5 fps and the assumed 30 fps would make every time meaningless.
+
+Candidates noted but not used: CADP 000318 (frames start after the crash). Rejected: handheld Commons traffic clips (camera drifts 16–32 px), and LAPD releases with multiple cameras or red-circle annotations.

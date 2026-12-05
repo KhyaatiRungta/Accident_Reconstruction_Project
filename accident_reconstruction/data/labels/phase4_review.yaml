@@ -36,3 +36,8 @@ windows:
      note: "held-out; rejected (no events)"}
   - {clip_id: commons_chiangmai_intersection, rank: 2, window: false, truth_type: no_incident, key_event_correct: null,
      note: "held-out; rejected, but 8 events describe ordinary traffic (one duplicate, box mismatches)"}
+  # Phase 7 held-out incident clip: the only Phase 3 window is 5.2-6.5 s, after the labelled truck-truck collision
+  # (1.3-2.0 s); judged from the label only
+  - {clip_id: cadp_000222, rank: 1, window: aftermath, truth_type: vehicle_vehicle, key_event_correct: null,
+     note: "held-out; describes the overturned truck and spilled load correctly, but calls it single_vehicle and says three
+       debris/vehicle fragments (V27, V29, V30) 'move then slow down'"}

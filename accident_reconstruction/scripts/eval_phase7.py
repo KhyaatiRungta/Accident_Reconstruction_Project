@@ -272,6 +272,10 @@ def end_to_end(c: dict, p3: dict | None, p5: dict | None) -> dict:
         outcome = f"incident found: {p5['incident_claim_status']}" + (" (review)" if "(review)" in p5["verdict"] else "")
     else:
         outcome = "MISSED"
+        # a missed incident whose report still names factors on another window is worse than a plain miss: the
+        # report states something about the wrong event (found on held-out cadp_000222, Phase 7)
+        if p5.get("factors"):
+            outcome = f"MISSED, {p5['factors']} factor(s) named on an unrelated window"
     err = None
     if p5 and p5.get("incident_claim_time") and p5.get("label_interval"):
         err = dist_to_interval(p5["incident_claim_time"][0], p5["label_interval"])
@@ -344,6 +348,7 @@ def main() -> None:
             "end_to_end_correct_abstentions": frac(sum(c["e2e"]["outcome"].startswith("correct abstention") for c in neg_run), len(neg_run)),
             "no_incident_clips_with_windows_flagged_for_review": frac(sum("flagged" in c["e2e"]["outcome"] for c in neg_run), len(neg_run)),
             "false_incidents_reported": sum(c["e2e"]["outcome"] == "FALSE INCIDENT" for c in neg_run),
+            "incident_clips_with_factors_on_unrelated_window": sum("unrelated window" in c["e2e"]["outcome"] for c in inc_run),
             "incident_claim_time_error_s_mean": round(sum(errs) / len(errs), 2) if errs else None,
             "by_type": by_type_table(cl, p3, vl, ve, split)}
     metrics = {"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

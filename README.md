@@ -52,9 +52,13 @@ Phase 3 was evaluated on 12 hand-checked clips: 7 incidents and 4 normal-traffic
 * Every wrong VLM statement found in review is rejected, downgraded or flagged.
 
 **Phase 7 (evaluation):**
-* **Held-out clips** (never used for tuning, 2 dense normal-traffic scenes): no false incident was reported, but
-  Phase 3 raised 2 false windows on one of them, which were sent to manual review. The development false-alarm
-  rate (0/4) was a development fit. There are no held-out incident clips yet.
+* **Held-out clips** (never used for tuning; labels frozen before any run):
+  * 2 dense normal-traffic scenes: no false incident was reported, but Phase 3 raised 2 false windows on one of
+    them, which were sent to manual review.
+  * 3 CADP incident clips: **Phase 3 found 0 of 3.** Two cars merged into one box, a truck hidden behind another,
+    and two motorcycles colliding (the contact rule never pairs two two-wheelers). On one clip the report names a
+    wrong factor on a later window, flagged for review.
+  * So the development results (6/7 found, 0/4 false alarms) are a development fit and don't transfer.
 * **Detection** against UA-DETRAC's own ground truth: large and medium vehicles 92–100 % found, small distant ones
   41–65 %.
 * **Clean-setup demo** (fresh copy, new venv from the lock file, hash-checked weights) on a public-domain clip:
@@ -137,7 +141,7 @@ Weights go in the folder set by `models.weights_dir` in the config (or `ACCRECON
 - CADP, the Car Accident Detection and Prediction dataset (research use only, no redistribution);
 - UA-DETRAC (Wen et al., 2015);
 - public-domain LAPD releases on Wikimedia Commons;
-- two CC BY-SA 4.0 traffic videos on Wikimedia Commons (Amada44; Chris Light), used as held-out clips.
+- two CC BY-SA 4.0 traffic videos on Wikimedia Commons (Amada44; Chris Light), used as held-out clips (with three CADP clips).
 
 Please obtain them from the original sources under their terms. Model and dataset licences are listed in [`docs/LICENSES.md`](accident_reconstruction/docs/LICENSES.md). The Ultralytics YOLO models are AGPL-3.0, and Qwen3-VL is Apache-2.0.
 
@@ -158,8 +162,9 @@ The demo clip in the local app (text pages only; the evidence-frame pages show m
 | ![upload](accident_reconstruction/docs/img/phase7_05_new_analysis.png) | ![jobs](accident_reconstruction/docs/img/phase7_06_jobs.png) |
 
 ## Limitations and future work
-* **Little data:** 13 development clips (1–4 per incident type, all used for tuning) and 2 held-out normal-traffic
-  clips. Held-out incident clips are the most important next step.
+* **Little data:** 13 development clips (1–4 per incident type, all used for tuning) and 5 held-out clips.
+* **Candidate recall on new footage is the main weakness** (held-out 0/3): merged boxes, occlusion and
+  two-wheeler-against-two-wheeler contact. Fixing it needs new development clips and a fresh held-out set.
 * Phase 3 fires on dense two-wheeler traffic, and small distant road users are often missed.
 * The VLM needs a 16 GB GPU. Without one, every window goes to manual review and no factors are named.
 * Verification checks consistency with the evidence, not truth.

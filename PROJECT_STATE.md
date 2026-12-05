@@ -1,14 +1,15 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-05 (Phase 7 built and audited)
+**Last updated:** 2026-12-05 (Phase 7: held-out incident clips added and evaluated)
 **One-line status:** All phases (0–7) are done.
 * Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
 * Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
 * Phase 6 writes `final_report.json` and a PDF that only restate verified claims, verbatim, and adds a local Streamlit app: upload, background job, evidence review. Its gate is met.
 
-* Phase 7 evaluates every stage per incident type, runs 2 held-out clips, pins the setup, and passes its gate: the known-clip demo runs from a clean setup and reproduces the expected result.
+* Phase 7 evaluates every stage per incident type, runs 5 held-out clips, pins the setup, and passes its gate: the known-clip demo runs from a clean setup and reproduces the expected result.
+* **Held-out incident clips (3 CADP, labels frozen first): Phase 3 found 0/3.** The development recall (6/7) does not transfer. The causes are merged boxes, occlusion, and two-wheeler pairs that the contact rule never forms.
 
-**Next: the owner reviews Phase 7** and decides on held-out incident clips (see *Next steps*).
+**Next: the owner reviews Phase 7** (held-out labels, the 000087 exclusion) and decides whether to work on candidate recall (see *Next steps*).
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -42,7 +43,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Colab notebook (Phase 4) | `accident_reconstruction/notebooks/phase4_qwen_colab.ipynb` | yes |
 | Streamlit app (Phase 6) | `accident_reconstruction/app/streamlit_app.py`, bound to 127.0.0.1 by `.streamlit/config.toml` | yes |
 | Uploaded videos (app) and job status | `accident_reconstruction/data/raw/uploads/`, `outputs/_jobs/<job_id>/` | **no** |
-| Raw footage (13 clips) | `accident_reconstruction/data/raw/` | **no** (CADP: research only, no redistribution) |
+| Raw footage (16 clips) | `accident_reconstruction/data/raw/` | **no** (CADP: research only, no redistribution) |
 | All generated outputs (masked videos, tracks, candidates, packages, reports) | `accident_reconstruction/outputs/` | **no** (derived from footage) |
 | Colab upload bundle | `accident_reconstruction/outputs/phase4_bundle.zip` (10.8 MB) | **no** |
 | Archived Phase 4 runs (4B v4, 8B v4, 8B v5) + 4B-based Phase 5 results | `accident_reconstruction/outputs/_phase4_archive/` (server: `~/accrecon/runs/`) | **no** |
@@ -50,12 +51,14 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Model weights | `~/venvs/weights` (yolo11n/s/m, yolo26m_face_lp, YuNet, yolov8s-worldv2, CLIP) | no |
 | GitHub | https://github.com/KhyaatiRungta/Accident_Reconstruction_Project (currently **public**; the owner plans to make it private later) | — |
 
-**The 13 clips:**
+**The 16 clips:**
 * CADP: 000198, 000237, 000264, 000339, 000351, 0IPAg, 08PPP;
 * UA-DETRAC (no incident): MVI_39501, 39511, 39361, 40773;
 * LAPD (Wikimedia Commons, moving camera): NR24259dc;
 * synthetic_001 (test fixture);
-* **held-out (Phase 7, `split = test`, never tuned):** commons_chiangmai_intersection, commons_adare_roundabout (Wikimedia Commons, CC BY-SA 4.0; no incident).
+* **held-out (Phase 7, `split = test`, never tuned):**
+  * commons_chiangmai_intersection, commons_adare_roundabout (Wikimedia Commons, CC BY-SA 4.0; no incident);
+  * cadp_000309 (two cars), cadp_000222 (two dump trucks), cadp_000246 (two motorcycles): incidents, labels committed before any run (`8d90382`). CADP 000087 was downloaded but excluded before any run (about 3–5 fps real frame rate, panning camera).
 
 ## 3. Phase status, key decisions and why
 | Phase | Status | What it produced | Key decisions (and why) |
@@ -78,7 +81,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 **Known limits:**
 * **000237 is missed:** the truck-into-median event is too weak for the rules, and YOLO-World can't see the median at 480×360.
 * **LAPD is found only at rank 4, as "uncertain":** the camera moves and the impact is hidden by a freeze in the footage.
-* There are no held-out clips.
+* On held-out incident clips Phase 3 found **0/3** (see Phase 7 results): the scores above are a development fit.
 
 **Phase 4 results (Qwen3-VL-8B, prompt v5; assistant-drafted review, owner to confirm):**
 * Type correct on 4/6 true incident windows. 000339 came back unclear and 000351 #1 no_incident (4B got 5/6). All 3 false candidates rejected; 1 overcall (LAPD #2).
@@ -99,22 +102,27 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 
 **Phase 7 results** (details: `docs/PHASE_7_REPORT.md`):
 * **Held-out** (2 no-incident clips): Adare abstains. **Chiang Mai: Phase 3 raised 2 false windows** (small distant two-wheelers, overlapping boxes); the VLM rejected both, so both went to review and no factors were named. No false incident is reported, but Phase 3's held-out false-alarm rate is 1/2.
-* **No held-out incident clips** were available locally, so held-out recall is unknown.
+* **Held-out incidents (3 CADP clips): Phase 3 found 0/3**, end to end 0/3. Why:
+  * 000309: two white cars are tracked as one box until after the impact;
+  * 000222: the striking truck is hidden behind the other, so its track is lost;
+  * 000246: two motorcycles, and the contact rule never pairs two two-wheelers.
+  * On 000222 the report names one wrong factor (single-vehicle loss of control at 5.2–6.5 s, the aftermath), flagged for review, with "a collision with something outside the view" as an alternative.
+  * Privacy on these clips: 3 legible-size audit hits, 0 real residuals.
 * **Detection vs UA-DETRAC ground truth:** recall 0.63/0.87 (small < 40 px: 0.41–0.65; medium/large 0.92–1.00); precision 0.75 is a lower bound (unannotated real vehicles). Tracking: MOTA 0.41/0.49, IDF1 0.69/0.78.
-* **VLM** (14 windows): valid JSON 14/14; key event 4/6; false windows rejected 5/6.
+* **VLM** (15 windows): valid JSON 15/15; key event 4/6; false windows rejected 5/6; the held-out 000222 aftermath window is described correctly but typed single_vehicle.
 * **Reports:** 94 % of reported claims cite a CV measurement; 0 unsupported claims reported.
 * **Clean-setup demo:** fresh repo copy + new venv from the lock file + hash-checked weights: 161 passed / 12 skipped; LAPD demo PASSED in 5,583 s (4/4 windows, same track IDs, same 447 privacy masks, report 17/17).
 
 **Software health:**
-* 174 tests pass (49 for Phase 5, 15 for Phase 6, 8 for Phase 7);
-* `check_phase2.py` passes 15/15 clips × 17 checks, `check_phase3.py` 15/15 × 15, `check_phase4.py` 15/15 × 14, `check_phase5.py` 15/15 × 16, and `check_phase6.py` 16/16 reports × 17 (15 clips plus the test upload);
-* `run_phase5.py tests`: 77/77 invalid claims rejected (66 development + 11 held-out).
+* 175 tests pass (49 for Phase 5, 15 for Phase 6, 9 for Phase 7);
+* `check_phase2.py` passes 18/18 clips × 17 checks, `check_phase3.py` 18/18 × 15, `check_phase4.py` 18/18 × 14, `check_phase5.py` 18/18 × 16, and `check_phase6.py` 19/19 reports × 17 (18 clips plus the test upload);
+* `run_phase5.py tests`: 88/88 invalid claims rejected (66 development + 22 held-out).
 
 ## 4. Next steps (in order)
 0. **Now: the owner reviews Phase 7.**
    * Read `docs/PHASE_7_REPORT.md` and `docs/PHASE_7_METRICS.md`.
-   * Confirm the two held-out labels (`data/labels/commons_*.yaml`) and the held-out rows of `data/labels/phase4_review.yaml`.
-1. **Held-out incident clips** (most important gap). Download more CADP clips (000309, 000222, 000087, 000246), label them blind, freeze the labels, then run the frozen pipeline. Needs the owner's go-ahead for the download.
+   * Confirm the five held-out labels (`data/labels/commons_*.yaml`, `data/labels/cadp_000309/000222/000246.yaml`), the exclusion of 000087, and the held-out rows of `data/labels/phase4_review.yaml`.
+1. **Candidate recall on new footage** (held-out 0/3; most important gap): pair two-wheelers in the contact rule; contact from a partner born or lost next to the other road user (merged boxes, occlusion). Doing this turns the three CADP clips into development data, so a **fresh** held-out set is needed to measure it (more CADP, TAD or TU-DAT; labels frozen first). Needs the owner's decision.
 2. Phase 3 in dense two-wheeler traffic, small-object detection (SAHI), moving-camera compensation: measure only on held-out clips.
 3. Optional VLM experiments: a prompt without CV hints; native video input.
 4. Reviewer actions in the app; authentication before anything is shared; a small user study.
@@ -128,7 +136,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Phase 4 further experiments | no-CV-hint prompt / video input / none | The 8B upgrade is done and adopted (owner approved trying 8B on 2026-12-05). |
 | 000237: second party? | keep `vehicle_object` only / also record a possible vehicle_vehicle contact | A silver car (V16/V33) is at the truck front at ~1.87–2.03 s; contact can't be confirmed. Recorded in that label's `open_question`. |
 | 08PPP (snow skids) | label specific skid events / keep it out of scoring | It is unlabelled and unscored now. |
-| Held-out incident data | download more CADP clips / other dataset / none | Without them held-out recall cannot be measured (Phase 7). |
+| Candidate recall work | improve Phase 3 now (the 3 CADP clips become development data; a fresh held-out set is needed) / keep the pipeline frozen and report as is | Held-out recall is 0/3 (Phase 7). |
 | Ultralytics usage sync | leave on / `yolo settings sync=False` | Ultralytics sends anonymous usage events by default; a machine setting, not changed. |
 | Repo visibility | public now / private | The owner plans to make it private later. Advice: no licence file while it may go private; AGPL-3.0 if it stays public (YOLO is AGPL). Going private later doesn't undo existing clones or forks. |
 | Windows username in docs | leave / make paths generic | 2 files (e.g. `accident_reconstruction/README.md`) contain local `C:\Users\...` paths. |
@@ -154,17 +162,17 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 ## 7. How to check the project quickly
 From `accident_reconstruction/`, with the venv:
 ```
-python -m pytest -q                  # expect 174 passed
-python scripts/check_phase2.py       # expect 15/15 clips pass all 17 checks
-python scripts/check_phase3.py       # expect 15/15 clips pass all 15 checks
-python scripts/check_phase4.py       # expect 15/15 clips pass all 14 checks
-python scripts/check_phase5.py       # expect 15/15 clips pass all 16 checks
-python scripts/check_phase6.py       # expect 16/16 reports pass all 17 checks
+python -m pytest -q                  # expect 175 passed
+python scripts/check_phase2.py       # expect 18/18 clips pass all 17 checks
+python scripts/check_phase3.py       # expect 18/18 clips pass all 15 checks
+python scripts/check_phase4.py       # expect 18/18 clips pass all 14 checks
+python scripts/check_phase5.py       # expect 18/18 clips pass all 16 checks
+python scripts/check_phase6.py       # expect 19/19 reports pass all 17 checks
 python scripts/eval_phase7.py        # all metrics -> docs/PHASE_7_METRICS.md
 python scripts/fetch_assets.py --check   # weights + demo clip present and hash-verified
 python scripts/demo.py               # known-clip demo (~1.5 h on CPU); --synthetic for a quick check
 python -m streamlit run app/streamlit_app.py   # the app, http://127.0.0.1:8501
-python scripts/run_phase5.py tests   # expect 77/77 invalid claims rejected
+python scripts/run_phase5.py tests   # expect 88/88 invalid claims rejected
 python scripts/eval_phase3.py        # Phase 3 scores, development clips (--split test|all)
 python scripts/eval_phase5.py        # Phase 5 scores against the labels
 ```
@@ -178,6 +186,8 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
 * Phase 1 holds masks ±2 frames, except the per-frame `lying_person_follow` masks (a spill there once hid LAPD's pre-impact frame).
 * Some package installs are blocked by the tool-permission system; the owner may need to run them.
 * For Windows paths in Python, use `C:/...` rather than Git Bash `/c/...` paths.
+* **Held-out labels:** write them before Phase 2 with road users as `participant_boxes` (a box in one frame), commit, then run `map_participants.py` once after Phase 2. Never write a frozen file in Python text mode on Windows: it turns LF into CRLF and breaks the hash (the script now uses bytes).
+* `vet_clips.py --preview` rewrites every clip's `input_metadata.json`; regenerate any report it marks out of date (`run_phase6.py --clip-id …`).
 * **GPU server** (address and login are kept OUT of git and this file):
   * login is with an SSH key on the laptop (`~/.ssh/gpu_server`); the password is stored nowhere;
   * the login wrapper drops you into a container and needs a terminal (`ssh -tt`); `scp`/`sftp` and reverse tunnels don't work, so files go over the terminal as checksummed base64;
@@ -242,3 +252,13 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
     * `eval_phase3` split mixing.
   * Gate met; 174 tests pass.
   * New packages: streamlit, reportlab, pypdf (licences in `docs/LICENSES.md`).
+  * **Held-out incident clips** (owner go-ahead):
+    * CADP 000309, 000222, 000246 downloaded, labelled from contact sheets and committed (`8d90382`) before any stage ran; 000087 excluded first (frame rate about 3–5 fps, panning);
+    * Phases 0–6, with the VLM on the GPU server for the one 000222 window; nothing tuned;
+    * **Phase 3 found 0/3**; one wrong factor on 000222 (flagged for review); privacy: 0 real residuals.
+  * Fixes:
+    * `map_participants.py` (box → track ID after Phase 2, append-only) and its test;
+    * a CRLF rewrite caught by the hash check and fixed;
+    * the end-to-end score now flags a missed incident with factors on an unrelated window;
+    * 2 reports regenerated after re-vetting.
+  * 175 tests pass.

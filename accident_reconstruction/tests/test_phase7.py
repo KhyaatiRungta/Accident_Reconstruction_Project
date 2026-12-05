@@ -132,3 +132,35 @@ def test_without_a_vlm_check_no_window_is_verified_or_given_factors(tmp_path):
     assert all("no visual check" in " ".join(c.checks) for c in rule)
     # factors are only named from supported / partially supported windows (factors.ACTIVE), so none can follow
     assert not set(c.status for c in rule) & set(ACTIVE)
+
+
+def test_map_participants_is_a_mechanical_lookup_that_keeps_the_frozen_text(tmp_path, monkeypatch):
+    """Held-out labels name road users by a box in one frame; the mapping picks the best-IoU track in that frame,
+    leaves a road user unmapped below IoU 0.3, and does not touch a byte of the frozen text above `participants`."""
+    import importlib.util
+    import json
+
+    import yaml
+
+    from accrecon.config import REPO_ROOT
+    spec = importlib.util.spec_from_file_location("map_participants", REPO_ROOT / "scripts" / "map_participants.py")
+    mp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mp)
+    (tmp_path / "data" / "labels").mkdir(parents=True)
+    (tmp_path / "outputs" / "c1").mkdir(parents=True)
+    frozen = ("clip_id: c1\nincident_type: vehicle_vehicle\ninterval: [1.0, 2.0]\nparticipant_boxes:\n"
+              "- {role: a, frame: 5, box: [0, 0, 10, 10]}\n- {role: b, frame: 5, box: [100, 100, 110, 110]}\n")
+    (tmp_path / "data" / "labels" / "c1.yaml").write_bytes((frozen + "participants: []\nheldout: true\n").encode())
+    recs = [{"track_id": "V1", "frame_id": 5, "bbox_xyxy": [1, 1, 10, 10]},        # IoU 0.81 with a
+            {"track_id": "V2", "frame_id": 5, "bbox_xyxy": [0, 0, 20, 20]},        # IoU 0.25 with a
+            {"track_id": "V3", "frame_id": 6, "bbox_xyxy": [100, 100, 110, 110]},  # right place, wrong frame
+            {"track_id": "V4", "frame_id": 5, "bbox_xyxy": [105, 105, 125, 125]}]  # IoU 0.08 with b
+    (tmp_path / "outputs" / "c1" / "tracks.json").write_text(json.dumps(recs), encoding="utf-8")
+    monkeypatch.setattr(mp, "REPO_ROOT", tmp_path)
+    log = mp.map_clip("c1")
+    assert [r["track"] for r in log] == ["V1", None]
+    text = (tmp_path / "data" / "labels" / "c1.yaml").read_bytes().decode("utf-8")   # raw bytes: no CRLF rewrite
+    assert text.startswith(frozen) and text.endswith("heldout: true\n") and "\r" not in text
+    assert yaml.safe_load(text)["participants"] == [["V1"], []]
+    with pytest.raises(AssertionError):                                   # never mapped twice
+        mp.map_clip("c1")

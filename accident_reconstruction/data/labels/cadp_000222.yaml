@@ -11,7 +11,18 @@ confidence: medium
 participant_boxes:
 - {role: dump truck with an orange cab, coming from the far side of the junction, frame: 18, box: [835, 155, 985, 285]}
 - {role: white-cab loaded dump truck crossing from right to left in front of it, frame: 33, box: [815, 175, 1180, 345]}
-participants: []
+participants:
+- - V1
+- - V13
+participants_mapped:
+- role: dump truck with an orange cab
+  frame: 18
+  track: V1
+  iou: 0.951
+- role: white-cab loaded dump truck crossing from right to left in front of it
+  frame: 33
+  track: V13
+  iou: 0.831
 event_order:
 - the white-cab dump truck crosses the junction from right to left; the orange-cab truck is behind it and hidden by it from ~0.9 s
 - 'contact (hidden): dust appears at the white truck''s rear wheels ~1.3-1.4 s (frame 39-42); the actual impact is occluded'
