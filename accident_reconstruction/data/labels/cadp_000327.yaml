@@ -11,7 +11,18 @@ confidence: high
 participant_boxes:
 - {role: silver minivan moving fast from the lower left, frame: 66, box: [510, 420, 815, 610]}
 - {role: yellow school bus stopped at the junction, frame: 66, box: [800, 280, 1060, 500]}
-participants: []
+participants:
+- []
+- []
+participants_mapped:
+- role: silver minivan moving fast from the lower left
+  frame: 66
+  track: null
+  iou: 0.087
+- role: yellow school bus stopped at the junction
+  frame: 66
+  track: null
+  iou: 0.0
 event_order:
 - a yellow school bus stands at the stop line; a silver minivan approaches fast from the lower left (~1.7-2.3 s)
 - 'contact: the minivan runs into the rear left of the bus (~2.4-2.47 s, frames 72-74)'

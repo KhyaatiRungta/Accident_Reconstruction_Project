@@ -11,7 +11,18 @@ confidence: high
 participant_boxes:
 - {role: motorcyclist riding down between the two minibuses, frame: 130, box: [222, 135, 250, 195]}
 - {role: red pickup entering from the lower right, frame: 136, box: [245, 153, 320, 235]}
-participants: []
+participants:
+- []
+- - V22
+participants_mapped:
+- role: motorcyclist riding down between the two minibuses
+  frame: 130
+  track: null
+  iou: 0.105
+- role: red pickup entering from the lower right
+  frame: 136
+  track: V22
+  iou: 0.468
 event_order:
 - a motorcyclist rides towards the camera between two white minibuses (~3.3-4.4 s)
 - 'contact: a red pickup entering from the lower right strikes the motorcycle (~4.47-4.53 s, frames 134-136)'

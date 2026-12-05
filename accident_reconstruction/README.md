@@ -14,7 +14,7 @@ Full design: `../PROJECT_CONTEXT.md`. Licences: `docs/LICENSES.md`.
 | 4 | VLM reconstruction (`docs/PHASE_4_REPORT.md`) | done and audited (Qwen3-VL-8B on the university GPU server, prompt v5; 4B results archived) |
 | 5 | Contributing factors + verification (`docs/PHASE_5_REPORT.md`) | done and audited |
 | 6 | Final report + Streamlit app (`docs/PHASE_6_REPORT.md`) | done and audited |
-| 7 | Evaluation + packaging (`docs/PHASE_7_REPORT.md`, `docs/PHASE_7_METRICS.md`) | done: metrics per stage and type, 5 held-out clips (Phase 3 found 0/3 held-out incidents), clean-setup demo |
+| 7 | Evaluation + packaging (`docs/PHASE_7_REPORT.md`, `docs/PHASE_7_METRICS.md`) | done: metrics per stage and type, held-out clips (Phase 3: 0/3, then 1/6 on a fresh set after the recall work), clean-setup demo |
 
 ## Setup (Windows, CPU)
 The virtual environment lives **outside OneDrive** so it is not synced: `C:\Users\khyaa\venvs\accrecon` (Python 3.12).

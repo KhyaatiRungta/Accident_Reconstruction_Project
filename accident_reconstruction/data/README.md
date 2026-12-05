@@ -47,7 +47,10 @@ in `docs/PHASE_7_REPORT.md`. Built by `python scripts/build_clips.py --only comm
 | commons_chiangmai_intersection | no_incident | Wikimedia Commons, "A intersection with traffic in Chiang Mai, Thailand" by Amada44, **CC BY-SA 4.0** (full 14.5 s) | dense motorcycles and cars turning at a signalised junction | many close two-wheelers; a rider stops in the foreground from ~10.4 s |
 | commons_adare_roundabout | no_incident | Wikimedia Commons, "Adare Roundabout 2016-09-03 08 795" by Chris Light, **CC BY-SA 4.0** (24–44 s) | roundabout entry, camera close to the road | close passes; a truck fills the view at ~12–14.5 s |
 
-### Held-out incident clips (CADP, added 2026-12-05 after the owner's go-ahead)
+### CADP incident clips added in Phase 7 (first held-out, now development)
+These three were held-out first (Phase 3 found 0/3). After the owner approved the recall work they moved to
+development (`split = dev`); their labels are unchanged.
+
 Downloaded from the CADP Drive (`Dataset/manual/extracted_frames/<id>/N.jpg`) into `data/raw/cadp/frames/`. Built
 with `python scripts/build_clips.py --only cadp_frames_000309 cadp_frames_000222 cadp_frames_000246` (**fps assumed
 30**). Labels were drafted from contact sheets of the original frames and **committed before any stage ran** (commit
@@ -59,6 +62,22 @@ track IDs after Phase 2 (append-only; the frozen text is unchanged).
 | cadp_000309 | vehicle_vehicle | red-light camera, Knoxville: a white sedan turning across the junction strikes a dark SUV (~2.9 s), which spins | two white cars overlap just before the impact |
 | cadp_000222 | vehicle_vehicle | two dump trucks collide (~1.3–2.0 s) and both overturn, spilling their load | the contact is hidden behind the white truck |
 | cadp_000246 | vehicle_vru | two motorcycles collide at a roundabout (~1.2 s); both riders fall | two-wheeler against two-wheeler; 400×296 |
+
+### Fresh held-out incident clips (CADP, frozen in commit `79b8ce9` before any run)
+Chosen from thumbnails of 84 CADP clips by footage-only rules: fixed view, daylight, at least 100 frames and 320 px,
+the incident visibly inside the clip, no circles or arrows. Built with `python scripts/build_clips.py --only
+cadp_frames_000106 cadp_frames_000157 cadp_frames_000327 cadp_frames_000344 cadp_frames_000548 cadp_frames_000854`.
+
+| clip_id | type | what it shows |
+|---|---|---|
+| cadp_000106 | vehicle_vru | a red pickup strikes a motorcyclist between two minibuses (~4.5 s) |
+| cadp_000157 | vehicle_vru | a yellow car and a motorcyclist collide in a roundabout (~1.7 s) |
+| cadp_000327 | vehicle_vehicle | a minivan rear-ends a school bus (red-light camera, Linden NJ, ~2.4 s) |
+| cadp_000344 | vehicle_vru | a three-wheeler and a motorcyclist collide on the far side of a roundabout (~1.2 s) |
+| cadp_000548 | vehicle_vru | a sedan strikes a motorcyclist, who is thrown (~1.3 s) |
+| cadp_000854 | vehicle_vehicle | a turning van runs into an old sedan (~8.8 s) |
+
+Excluded before any run: 000752 (the colliding pair can't be identified) and 001228 (red circles drawn on the frames).
 
 **Excluded before any run: CADP 000087.** It has only 43 frames at 320×160, a panning camera, and cars moving about
 35 px per frame, so its real frame rate is roughly 3–5 fps and the assumed 30 fps would make every time meaningless.

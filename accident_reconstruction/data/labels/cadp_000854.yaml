@@ -11,7 +11,18 @@ confidence: medium
 participant_boxes:
 - {role: old white sedan crossing the junction towards the left, frame: 252, box: [395, 345, 650, 480]}
 - {role: white van turning towards the left behind it, frame: 252, box: [590, 225, 810, 355]}
-participants: []
+participants:
+- - V10
+- - V4
+participants_mapped:
+- role: old white sedan crossing the junction towards the left
+  frame: 252
+  track: V10
+  iou: 0.935
+- role: white van turning towards the left behind it
+  frame: 252
+  track: V4
+  iou: 0.864
 event_order:
 - a pedestrian group crosses at the far left and a dark car passes (0-5 s, no incident); traffic is released from the right (~6.5 s)
 - an old white sedan and a white van both turn across the junction towards the left, the van closing on the sedan (~8-8.7 s)

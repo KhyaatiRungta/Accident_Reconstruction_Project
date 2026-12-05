@@ -11,7 +11,18 @@ confidence: high
 participant_boxes:
 - {role: motorcyclist riding down the roundabout, frame: 46, box: [175, 145, 218, 210]}
 - {role: yellow car beside it, frame: 46, box: [235, 140, 318, 205]}
-participants: []
+participants:
+- []
+- - V5
+participants_mapped:
+- role: motorcyclist riding down the roundabout
+  frame: 46
+  track: null
+  iou: 0.0
+- role: yellow car beside it
+  frame: 46
+  track: V5
+  iou: 0.94
 event_order:
 - a motorcyclist and a yellow car travel side by side down the roundabout, converging (~1.2-1.6 s)
 - 'contact: the yellow car''s left side meets the motorcycle (~1.67-1.73 s, frames 50-52)'

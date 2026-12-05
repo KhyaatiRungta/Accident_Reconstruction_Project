@@ -17,3 +17,9 @@ commons_adare_roundabout,no_incident,ok,1280,720,25.0,500,20.0,False,False,2.37,
 cadp_000309,vehicle_vehicle,ok,1280,720,30.0,211,7.0333,False,True,0.05,0
 cadp_000222,vehicle_vehicle,ok,1280,720,30.0,274,9.1333,False,True,0.56,0
 cadp_000246,vehicle_vru,ok,400,296,30.0,86,2.8667,False,True,0.04,0
+cadp_000106,vehicle_vru,ok,320,240,30.0,235,7.8333,False,True,0.1,0
+cadp_000157,vehicle_vru,ok,480,360,30.0,154,5.1333,False,True,0.08,0
+cadp_000327,vehicle_vehicle,ok,1280,720,30.0,219,7.3,False,True,0.11,0
+cadp_000344,vehicle_vru,ok,1280,720,30.0,290,9.6667,False,True,0.23,0
+cadp_000548,vehicle_vru,ok,1280,720,30.0,232,7.7333,False,True,0.06,0
+cadp_000854,vehicle_vehicle,ok,1280,720,30.0,439,14.6333,False,True,0.18,0

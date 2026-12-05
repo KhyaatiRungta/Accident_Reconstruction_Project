@@ -6,9 +6,10 @@ limitations/future work*; gate: *the demo runs from a clean setup on a known sam
 1. **Metrics for every stage, per incident type**, with development and held-out clips kept apart:
    `scripts/eval_phase7.py` writes `outputs/phase7_metrics.json`, `outputs/phase7_report.html` and the generated
    tables in [`PHASE_7_METRICS.md`](PHASE_7_METRICS.md).
-2. **Five held-out clips** that were never used to tune anything, run through the frozen pipeline (Phases 0–6,
-   with the VLM on the GPU server): two normal-traffic clips (false-alarm test) and three CADP incident clips
-   (added later the same day, labels frozen before any run).
+2. **Held-out clips** that were never used to tune anything, run through the frozen pipeline (Phases 0–6, with the
+   VLM on the GPU server). First, two normal-traffic clips and three CADP incident clips: Phase 3 found 0/3. After
+   the owner approved recall work, those three became development clips and **six fresh CADP incident clips**
+   were frozen and run: Phase 3 found 1/6 (see *Recall work*).
 3. **Independent detection and tracking scores** against the UA-DETRAC annotations (not this project's labels).
 4. **A reproducible setup:** pinned package versions (`requirements-lock.txt`), every weight file and the demo clip
    pinned by URL and SHA-256 (`scripts/fetch_assets.py`), and a known-clip demo (`scripts/demo.py`).
@@ -109,56 +110,117 @@ Vetting measured 0.04 px, so the manifest was corrected. The label stays frozen 
 * The weak points are the tracker and the contact rule, not the later stages: crashes involving merged boxes,
   occlusion or two-wheelers never become a candidate.
 
+## Recall work and a fresh held-out set (owner go-ahead, 2026-12-05 evening)
+**Order of work**, so that the new held-out score is honest:
+1. The three CADP clips above moved to **development** (manifest `split = dev`; labels unchanged, a
+   `split_history` line added). Their held-out result stays recorded above.
+2. A **fresh held-out set was chosen and frozen before any rule changed on it**:
+   * thumbnails of 84 more CADP clips (every 17th folder) were judged by footage-only rules: fixed CCTV view,
+     daylight, at least 100 frames and 320 px width, the incident visibly inside the clip, no circles or arrows,
+     one camera;
+   * 8 were picked and downloaded; 2 were excluded before any run: 000752 (several vehicles cross at once, so the
+     colliding pair can't be identified) and 001228 (red circles drawn on the first frames);
+   * 6 labels were written from contact sheets and committed (`79b8ce9`, 18:07) before the clips were even built.
+     Phase 0 vetting then measured all 6 as fixed cameras. 000157, which looked as if it panned, was kept because
+     the rule is the vetting measurement.
+3. **Phase 3 was changed only on development clips**, and every change was checked on all development and
+   normal-traffic clips:
+
+| Change | Result on development | Kept? |
+|---|---|---|
+| **Two-wheeler pairs** in the contact rule (`vehicle_vru.two_wheeler_pairs`): two motorcycles are checked with the vehicle–vehicle geometry, and a two-wheeler may be another two-wheeler's contact partner | 000246 now gets its contact signal at 1.17 s (label 1.2 s). It still has no candidate: the falls happen as the bikes slide out of view, and cut-off boxes are, correctly, not evidence. **No candidate changed on any clip.** 4 extra contact signals in normal traffic (Chiang Mai, UA-DETRAC 39361) form no candidate | **yes** (closes a design gap; 2 new unit tests) |
+| A track born mostly inside another box is a split of a merged detection, not a fragment | added a **false window** on Chiang Mai; did not recover 000309 (the striking car was only 29 % inside the merged box) | no (removed) |
+| Side-to-side contact with a small gap between boxes | no effect on 000309 | no (removed) |
+| A partner hidden behind the other vehicle (000222) | the occluding truck has one piece of own evidence, so even a new rule could not reach the bar without being fitted to this clip | not built |
+
+4. The pipeline version was committed (`1871e13`), then Phases 0–6 ran **once** on the 6 fresh clips, with the VLM
+   on the GPU server for the one window.
+
+Frozen label SHA-256 (LF bytes as committed in `79b8ce9`): 000106 `d596f954…4381`, 000157 `a2cfabb3…97a7`,
+000327 `2efdf693…b55a`, 000344 `0e367918…5f38`, 000548 `5abc060d…9c6c`, 000854 `1edb4958…37e4`. After Phase 2,
+`map_participants.py` appended the track IDs; with that block removed, all six are byte-identical to the commit
+(checked).
+
+**Fresh held-out results (nothing tuned):**
+
+| Clip | Label | Phase 3 | End to end |
+|---|---|---|---|
+| cadp_000854 | vehicle_vehicle, van turns into an old sedan, 8.75–9.4 s | **found**: vehicle_vehicle, V4 + V10 (the labelled pair), 9.03–10.33 s | **incident claim supported (Strong)**; the VLM agrees on the type and states contact at 9.33 s (about 0.45 s late); 1 Weak factor (converging paths) |
+| cadp_000106 | vehicle_vru, pickup strikes a motorcyclist, 4.45–5.0 s | no candidate | MISSED (abstains) |
+| cadp_000157 | vehicle_vru, car and motorcyclist, 1.65–2.2 s | no candidate | MISSED (abstains) |
+| cadp_000327 | vehicle_vehicle, minivan rear-ends a school bus, 2.35–2.9 s | no candidate | MISSED (abstains) |
+| cadp_000344 | vehicle_vru, three-wheeler and motorcyclist far away, 1.15–1.7 s | no candidate | MISSED (abstains) |
+| cadp_000548 | vehicle_vru, sedan strikes a motorcyclist, 1.25–1.8 s | no candidate | MISSED (abstains) |
+
+**Held-out incident recall: 1/6**. No wrong factor or false incident is reported on any fresh clip: the five misses
+abstain. **Why the five were missed** (read from the outputs, not fixed): in none of them is there a contact
+signal, because **one of the two road users is not tracked through the impact**.
+* **000157:** the motorcycle never gets a track. **000106, 000548:** the rider shows up only as a person track; in
+  000106 that track starts after the impact. Fast, small two-wheelers are the weak point of the detector.
+* **000327:** the detector misses the school bus in the frames before the impact (2 detections in frame 66, neither
+  the bus), and the speeding minivan is motion-blurred.
+* **000344:** both road users are small (about 50 px) and far away, partly behind a passing bus.
+
+The participant mapping confirms this: 7 of the 12 frozen boxes match no track at IoU ≥ 0.3.
+
+**What the recall work showed:** rule changes can't recover crashes whose road users are never tracked. The
+bottleneck is detection and tracking of small or fast road users, especially two-wheelers. On new footage the
+candidate stage finds about 1 incident in 6, the later stages keep what it finds correct, and when nothing is found
+the report abstains.
+
 ## Results (full tables in [`PHASE_7_METRICS.md`](PHASE_7_METRICS.md))
-**End to end** (development: 11 scored clips; held-out: 5):
+**End to end** (development: 14 scored clips, including the 3 clips moved from held-out; held-out: the 6 fresh
+clips and the 2 normal-traffic clips):
 
 | Metric | Development | Held-out |
 |---|---|---|
-| Incident found by Phase 3 | 6/7 | **0/3** |
-| Phase 3 false-alarm clips | 0/4 | **1/2** |
-| Incident claim found and kept (verified, or flagged for review) | 6/7 | **0/3** |
-| Missed incident clips whose report names a factor on an unrelated window | 0 | 1 (000222) |
+| Incident found by Phase 3 | 6/10 (6/7 on the original clips; 0/3 on the moved clips) | **1/6** |
+| Phase 3 false-alarm clips | 0/4 | **1/2** (Chiang Mai) |
+| Incident claim found and kept (verified, or flagged for review) | 6/10 | **1/6** |
+| Missed incident clips whose report names a factor on an unrelated window | 1 (000222) | 0 |
 | No-incident clips: no incident reported | 4/4 | 2/2 (1 with 2 windows flagged for review) |
 | False incidents in the final reports | 0 | 0 |
-| Mean window-start error (Phase 3) | 0.61 s | – |
-| Incident-claim start vs labelled interval (mean distance) | 0.28 s | – |
-| Participant recall (Phase 3) | 0.92 | – |
+| Mean window-start error (Phase 3) | 0.61 s | 0.58 s (1 clip) |
+| Incident-claim start vs labelled interval (mean distance) | 0.28 s | 0.0 s (1 clip) |
+| Participant recall (Phase 3) | 0.92 | 1.0 (1 clip) |
 
-**Per incident type (development):**
-* vehicle–VRU: 4/4 found (3 at top-1), VLM key event correct 2/4.
-* vehicle–vehicle: 1/1, VLM 1/1.
-* single vehicle: 1/1, VLM 1/1.
-* vehicle–object: **0/1** (000237 missed).
+**Per incident type:**
+* Development: vehicle–VRU 4/5 found (000246 missed), vehicle–vehicle 1/3 (000309, 000222 missed), single vehicle
+  1/1, vehicle–object **0/1** (000237).
+* Held-out: vehicle–vehicle **1/2**, vehicle–VRU **0/4**.
 
-These are one to four clips per type, so they are descriptive only.
+These are one to five clips per type, so they are descriptive only.
 
 **Stages:**
 * **Preprocessing:** every clip is fully indexed, contiguous and with increasing timestamps. LAPD's container header
   says 609 frames, but 608 decode; 608 are indexed.
-* **Privacy:** 471 masked keyframes audited automatically. The only real residual found by hand inspection remains
-  the illuminated taxi plate at night in uadetrac_MVI_40773 (Phase 1). The three held-out incident clips gave 3
-  legible-size hits (all in 000309): two plates already under a grey mask (the audit box is offset) and a yellow
-  signal box. No real residual. The lying-person fix added no masks: the fallen riders in 000246 stay tracked as people.
+* **Privacy:** 585 masked keyframes audited automatically. The only real residual found by hand inspection remains
+  the illuminated taxi plate at night in uadetrac_MVI_40773 (Phase 1). Held-out crops, all inspected:
+  * the first three CADP clips: 3 legible-size hits (all in 000309), two plates already under a mask and a signal
+    box;
+  * the six fresh clips: 11 legible-size hits, all plates already masked (offset audit box), car bodies or a dark
+    fade-out frame, except **one possible unmasked plate area on the white van in 000854, frame 375**: 27×11 px and
+    blurred, no characters readable.
+  * The lying-person fix added no masks on any of these clips.
 * **Detection** (UA-DETRAC ground truth, 2 clips):
   * recall **0.63 / 0.87**; by box height, large 0.95–1.00, medium 0.92–0.99, **small (< 40 px) 0.41–0.65**;
   * precision 0.75–0.76 is a **lower bound**: on inspection, the "false positives" are mostly real vehicles that
     UA-DETRAC does not annotate (far carriageway, vehicles cut by the image edge).
 * **Tracking:** MOTA 0.41 / 0.49 (lowered by the same unannotated vehicles), IDF1 0.69 / 0.78, 6 and 1 ID switches.
   9/28 and 12/13 ground-truth vehicles are mostly tracked.
-* **VLM** (15 windows: 12 development + 3 held-out):
-  * valid JSON 15/15 (13/15 on the first answer);
-  * type correct 4/6 and key event correct 4/6 on true windows;
-  * false windows rejected 5/6 (the held-out 2/2 included);
-  * the held-out 000222 window is an aftermath window: the overturned truck is described correctly, the type
-    (single_vehicle) is wrong;
-  * where the key event is stated, it starts inside the labelled interval (4/4);
+* **VLM** (16 windows: 13 development + 3 held-out):
+  * valid JSON 16/16 (14/16 on the first answer);
+  * type correct 5/7 and key event correct 5/7 on true windows (the fresh 000854 window correct on both);
+  * false windows rejected 5/6;
+  * the 000222 aftermath window describes the overturned truck correctly, but the type (single_vehicle) is wrong;
+  * stated contact times: mean 0.14 s from the labelled interval, at most 0.72 s;
   * 1 event blocked for forbidden content.
 * **Verification:**
-  * 88/88 invalid test claims rejected (66 development + 22 held-out);
-  * 57 claims in the final reports: 95 % cite a computer-vision measurement, 100 % of cited evidence IDs exist,
+  * 99/99 invalid test claims rejected;
+  * 60 claims in the final reports: 95 % cite a computer-vision measurement, 100 % of cited evidence IDs exist,
     and 0 unsupported claims are reported;
-  * factors: none forbidden, all with alternatives, abstention on every no-incident clip; **one wrong factor** on
-    the held-out incident clip 000222 (see above).
+  * factors: none forbidden, all with alternatives, abstention on every no-incident clip; **one wrong factor**, on
+    000222 (see above).
 * **Reports:** every report passes all 17 checks.
 
 ## Clean-setup demo (the gate)
@@ -203,6 +265,8 @@ These are one to four clips per type, so they are descriptive only.
 ` | The script now reads and writes bytes and refuses a CRLF file; line endings restored, all three frozen texts verified byte for byte against commit `8d90382`; the test checks raw bytes |
 | 16 | A missed incident clip whose report names a factor on another window was scored as a plain "MISSED" | The end-to-end outcome only looked at the matching claim | New outcome "MISSED, N factor(s) named on an unrelated window" and a summary count `incident_clips_with_factors_on_unrelated_window` |
 | 17 | Re-running Phase 0 vetting marked two held-out reports as out of date | `vet_clips.py --preview` rewrites every clip's `input_metadata.json` (the held-out notes text had changed) | Those two reports regenerated; content identical apart from metadata and time stamp (checked). Note: run vetting before reports, or regenerate them after |
+| 18 | **Two two-wheelers were never checked for contact** (found on 000246) | The contact rule required a car, bus or truck in every pair | `vehicle_vru.two_wheeler_pairs`: two-wheeler pairs use the vehicle–vehicle geometry; no candidate changed on any existing clip; 2 tests |
+| 19 | Re-running Phase 3 on every clip marked all reports as out of date | Phase 6 records a hash of `collision_analysis.json`, which the re-run rewrote (same candidates) | Phases 5–6 regenerated for every clip; verification, factors and reports identical in content (checked), all 25 reports pass |
 
 The app also gained deep links (`?clip=…`, `?page=…`), and the Jobs page links each finished job to its review page.
 
@@ -215,27 +279,34 @@ The app also gained deep links (`?clip=…`, `?page=…`), and the Jobs page lin
   * privacy fixes in the pipeline order;
   * no VLM leads to no verified window;
   * the participant mapping (best IoU, unmapped below 0.3, frozen bytes kept, never mapped twice).
-* **Full suite: 175 passed.** In the clean setup (before the held-out incident clips): 161 passed, 12 skipped.
-* **Checks:** Phases 2–5 pass on all 18 clips; Phase 6 passes on all 19 reports (the upload test job included).
+* **2 new Phase 3 tests** (recall work): two colliding motorcycles give a contact and a vehicle_vru candidate (and
+  none with the switch off); two motorcycles riding side by side give no candidate.
+* **Full suite: 177 passed.** In the clean setup (before the held-out incident clips): 161 passed, 12 skipped.
+* **Checks:** Phases 2–5 pass on all 24 clips; Phase 6 passes on all 25 reports (the upload test job included).
+  After the recall work, Phases 5–6 were regenerated for every clip; verification, factors and reports are
+  identical in content to before.
 
 ## Limitations
 * **Data:**
-  * 13 development clips, with only 1–4 per incident type; every threshold was tuned on them.
-  * The held-out set is small: 3 incident clips and 2 normal-traffic clips. **Phase 3 found 0/3 held-out incidents**,
-    so the development recall (6/7) is a development fit, not an expected performance.
+  * 16 development clips, with only 1–5 per incident type; every threshold was tuned on them.
+  * The held-out set is small: 6 fresh incident clips and 2 normal-traffic clips. **Phase 3 found 1/6 held-out
+    incidents** (the first held-out set: 0/3), so the development recall is a development fit, not an expected
+    performance.
   * Labels are assistant-drafted: development labels owner-approved, held-out labels still to be confirmed.
   * CADP frame rates are assumed.
 * **Phase 3 fires on dense two-wheeler traffic** (held-out Chiang Mai). Image-space box overlap is not contact; the
   depth and occlusion guards do not cover small distant road users in queues.
-* **Phase 3 misses crashes the tracker can't separate** (held-out): two cars merged into one box until after the
-  impact (000309), a partner hidden behind the other vehicle (000222), and **two-wheeler-against-two-wheeler
-  collisions, which the contact rule never pairs** (000246).
+* **Phase 3 only sees crashes whose two road users are tracked through the impact.** On the 8 held-out misses so
+  far: two cars merged into one box (000309); a partner hidden behind the other vehicle (000222); falls that leave
+  the view (000246); a fast or small motorcycle never tracked (000106, 000157, 000548); a bus not detected and a
+  blurred car (000327); road users too small and far away (000344). Two-wheeler pairs are now checked (recall
+  work), but two fallen bikes whose boxes overlap heavily still count as one road user (rider-and-bike rule).
 * **Detection:** small, distant vehicles (under 40 px tall) are found only 41–65 % of the time; night footage is
   weaker.
 * **Tracking:** ID switches and breaks at impacts. Track links are suggestions for a reviewer, never automatic.
 * **VLM:**
   * it needs a ≥ 16 GB GPU (about 30 s per call on a V100);
-  * the type step is weak (4/6);
+  * the type step is weak (5/7);
   * box localization is poor;
   * statements are only as good as the evidence package.
 * **Without a GPU** (the app on this laptop), nothing visually checks a window: every window goes to review and no
@@ -251,36 +322,38 @@ The app also gained deep links (`?clip=…`, `?page=…`), and the Jobs page lin
   generalization test only.
 
 ## Future work (in priority order)
-1. **Candidate recall on new footage** (held-out 0/3), developed on **new development clips**, then measured on
-   a fresh held-out set (these three clips are now known, so they can't be used as held-out again):
-   * pair two-wheelers with each other in the contact rule;
-   * contact from a partner born or lost next to the other road user (merged boxes, occlusion), not only from box overlap;
-   * more data: further CADP clips, TAD or TU-DAT, labelled blind before running.
-2. **Phase 3 in dense two-wheeler traffic:** depth or size consistency for overlapping small boxes, and checks
+1. **Detection and tracking of small and fast road users**, the measured bottleneck of candidate recall (held-out
+   1/6): a stronger or fine-tuned two-wheeler detector, SAHI tiling, a lower detection threshold near moving
+   vehicles, and better tracking through occlusion. Develop on the development clips; measure on a **new** held-out
+   set (the six fresh clips are now known as well).
+2. **A recall fallback that does not depend on tracking:** e.g. the VLM screening the whole clip for an incident
+   when Phase 3 finds nothing, with any VLM-only window sent to manual review (never verified without CV evidence).
+   This is a design change and needs the owner's decision.
+3. **Phase 3 in dense two-wheeler traffic:** depth or size consistency for overlapping small boxes, and checks
    across stationary queues. Measure on held-out clips, never on the clip that showed the error.
-3. **Small objects:** SAHI tiling (the config flag exists) or a larger detector, compared on the UA-DETRAC ground
-   truth.
-4. **Moving cameras:** proper camera-motion compensation (LAPD is found only at rank 4).
-5. **VLM:**
+4. **More data:** further CADP clips, TAD or TU-DAT, labelled blind before running.
+5. **Moving cameras:** proper camera-motion compensation (LAPD is found only at rank 4).
+6. **VLM:**
    * an ablation without the CV-signal hints;
    * native video input for the window;
    * a model or prompt with better type classification.
-6. **Privacy:**
+7. **Privacy:**
    * run masking on a GPU;
    * a human audit sample beyond keyframes;
    * an independent detector for the audit.
-7. **Report and UI:**
+8. **Report and UI:**
    * reviewer actions in the app (confirm or reject a flagged window, merge IDs), recorded with the report;
    * authentication before anything is shared;
    * a small user study of clarity and traceability.
-8. **Privacy setting:** switch off Ultralytics' anonymous usage sync (`yolo settings sync=False`). This is the
+9. **Privacy setting:** switch off Ultralytics' anonymous usage sync (`yolo settings sync=False`). This is the
    owner's machine setting, so it was not changed here.
 
 ## Open items for the owner
-* Confirm the five held-out labels (`data/labels/commons_*.yaml`, `cadp_000309/000222/000246.yaml`), the exclusion of
-  000087, and the held-out part of `data/labels/phase4_review.yaml`.
-* Decide whether to work on candidate recall (future work 1). It would turn these three clips into development data
-  and needs a fresh held-out set.
+* Confirm the labels drafted in Phase 7: the two Commons clips, the three clips moved to development
+  (`cadp_000309/000222/000246.yaml`) and the six fresh held-out clips (`cadp_000106/000157/000327/000344/000548/000854.yaml`),
+  the exclusions (000087, 000752, 001228), and the Phase 7 rows of `data/labels/phase4_review.yaml`.
+* Decide the next recall step: detection and tracking of small and fast road users, and/or a VLM screening
+  fallback (future work 1–2).
 * The earlier open decisions remain (000351 aftermath windows, 000237 second party, 08PPP, repository visibility).
 
 ## How to reproduce
@@ -288,11 +361,11 @@ From `accident_reconstruction/`:
 ```
 pip install -r requirements-lock.txt && pip install --no-deps -e .
 python scripts/fetch_assets.py            # or: --from <folder with the weights>
-python -m pytest -q                       # 175 passed with the footage; skips the real-footage tests without it
+python -m pytest -q                       # 177 passed with the footage; skips the real-footage tests without it
 python scripts/eval_phase7.py             # outputs/phase7_metrics.json, docs/PHASE_7_METRICS.md
 python scripts/demo.py                    # LAPD known-clip demo (~1.5 h on a CPU); --synthetic for a quick check
 ```
-Held-out clips: `python scripts/build_clips.py --only commons_chiangmai_intersection commons_adare_roundabout
+Held-out clips (the fresh CADP set is built the same way: `cadp_frames_000106` … `cadp_frames_000854`): `python scripts/build_clips.py --only commons_chiangmai_intersection commons_adare_roundabout
 cadp_frames_000309 cadp_frames_000222 cadp_frames_000246` (the CADP frames must be in `data/raw/cadp/frames/`), then
 Phases 0–6 as for any clip, with `python scripts/map_participants.py cadp_000309 cadp_000222 cadp_000246` once after
 Phase 2 (already done; it refuses to run twice). Phase 4 needs the GPU (`run_phase4.py run --clip-id … --backend qwen`).

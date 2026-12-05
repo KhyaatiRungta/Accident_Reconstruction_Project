@@ -47,7 +47,8 @@ ASSUMED_FPS = 30
 # Per-clip frame rate where it can be estimated (e.g. from an on-screen clock); else ASSUMED_FPS.
 FPS_OVERRIDE = {"000351": 25.0}  # OSD clock: f68 10:35:03 -> f408 10:35:17 => ~24-25 fps
 FRAME_CLIPS = {f"cadp_frames_{k}": k for k in
-               ["000264", "000339", "000351", "000198", "000237", "000318", "000309", "000222", "000246"]}
+               ["000264", "000339", "000351", "000198", "000237", "000318", "000309", "000222", "000246",
+                "000106", "000157", "000327", "000344", "000548", "000854"]}
 
 UADETRAC = ROOT / "data" / "raw" / "ua_detrac"
 UADETRAC_FPS = 25  # documented by UA-DETRAC

@@ -41,3 +41,6 @@ windows:
   - {clip_id: cadp_000222, rank: 1, window: aftermath, truth_type: vehicle_vehicle, key_event_correct: null,
      note: "held-out; describes the overturned truck and spilled load correctly, but calls it single_vehicle and says three
        debris/vehicle fragments (V27, V29, V30) 'move then slow down'"}
+  # Phase 7 FRESH held-out clip (labels frozen in 79b8ce9); judged from the label only
+  - {clip_id: cadp_000854, rank: 1, window: true, truth_type: vehicle_vehicle, key_event_correct: true,
+     note: "fresh held-out; type vehicle_vehicle correct; contact stated at 9.33 s (label 8.8-8.9 s, ~0.45 s late); right road users"}
