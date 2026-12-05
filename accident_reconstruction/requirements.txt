@@ -13,3 +13,6 @@ imageio-ffmpeg       # bundled ffmpeg binary (no system ffmpeg on this machine)
 lap                  # ByteTrack association
 pytest
 clip @ git+https://github.com/ultralytics/CLIP.git   # text encoder for YOLO-World (Phase 3 open-vocabulary objects)
+streamlit            # Phase 6 UI (Apache-2.0)
+reportlab            # Phase 6 PDF (BSD)
+pypdf                # Phase 6 PDF check (BSD-3)

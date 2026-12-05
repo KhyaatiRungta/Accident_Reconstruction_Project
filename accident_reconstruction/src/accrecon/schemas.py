@@ -11,8 +11,9 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-SCHEMA_VERSION = "0.3.0"   # 0.2.0: Reconstruction fields for Phase 4, ReconstructionSet
+SCHEMA_VERSION = "0.4.0"   # 0.2.0: Reconstruction fields for Phase 4, ReconstructionSet
                            # 0.3.0: Phase 5 fields (evidence measures, claim checks), EvidenceSet, VerificationSet
+                           # 0.4.0: FinalReport (Phase 6)
 
 TRACK_ID_RE = re.compile(r"^[VPBO]\d+$")
 EVIDENCE_ID_RE = re.compile(r"^E\d{3,}$")
@@ -329,6 +330,79 @@ class VerificationSet(_Strict):
     note: Optional[str] = None
 
 
+# ------------------------------------------------------------------ stage 10 (Phase 6 report)
+class ReportClaim(_Strict):
+    """A claim exactly as verified (copied from verification.json, never rewritten)."""
+    claim_id: str
+    text: str
+    claim_type: Optional[str] = None
+    source: Optional[str] = None
+    status: ClaimStatus
+    confidence: Confidence
+    time_range: Optional[tuple[float, float]] = None
+    track_ids: list[str] = []
+    evidence_ids: list[str] = []
+    caveat: Optional[str] = None
+    requires_manual_review: bool = False
+
+
+class ReportFactor(_Strict):
+    factor_id: str
+    category: str
+    description: str
+    strength: Confidence
+    evidence_ids: list[str] = []
+    alternative_interpretations: list[str] = []
+    caveat: str
+    requires_manual_review: bool = False
+
+
+class ReportWindow(_Strict):
+    rank: int = Field(ge=1)
+    incident_type: IncidentType
+    interval: tuple[float, float]
+    participants: list[Participant] = []
+    incident: ReportClaim
+    timeline: list[ReportClaim] = []          # verified VLM statements (supported / partial / review), in time order
+    not_established: list[ReportClaim] = []   # insufficient evidence: stated as an explicit abstention
+    factors: list[ReportFactor] = []
+
+
+class SummaryLine(_Strict):
+    text: str
+    claim_ids: list[str] = []
+    factor_ids: list[str] = []
+
+
+class ReportImage(_Strict):
+    evidence_id: str
+    file: str                                 # relative to the clip's output folder; masked frames only
+    caption: str
+
+
+class FinalReport(_Strict):
+    """final_report.json: the machine-readable source of truth for the PDF. Built ONLY from verification.json,
+    contributing_factors.json, evidence.json and the clip's metadata: no new analysis."""
+    clip_id: str
+    schema_version: str = SCHEMA_VERSION
+    generated_at: str
+    metadata: InputMetadata
+    video: dict = {}
+    models: dict = {}
+    executive_summary: list[SummaryLine] = []
+    windows: list[ReportWindow] = []
+    windows_not_established: list[ReportClaim] = []   # incident claims without enough evidence
+    abstained: bool = False
+    abstention_reason: Optional[str] = None
+    limitations: list[str] = []
+    review_flags: list[str] = []
+    omitted_claim_ids: list[str] = []         # unsupported (incl. duplicates): left out of the report on purpose
+    evidence: list[EvidenceRecord] = []       # every evidence record the report cites
+    images: list[ReportImage] = []
+    sources: dict = {}                        # file -> sha256 of the verified inputs
+    disclaimer: str
+
+
 # -------------------------------------------------------------------- manifest
 class ManifestRow(_Strict):
     clip_id: str
@@ -358,5 +432,6 @@ ALL_ARTIFACT_MODELS = {
     "evidence.json": EvidenceSet,
     "verification.json": VerificationSet,
     "contributing_factors.json": ContributingFactors,
+    "final_report.json": FinalReport,
     "manifest.csv (row)": ManifestRow,
 }

@@ -685,6 +685,15 @@ def verify_clip(out: Path, cfg, ctx: Optional[Context] = None) -> tuple[Registry
                                           f" Weak evidence: model output, not a measurement.")
         ctype, v = verify_claim(reg, ctx, text, [p.id for p in c.participants], c.interval, c.rank,
                                 claim_type=ctype)
+        # link the masked package frames nearest to the supporting signals (visual evidence for the report)
+        sig_t = sorted({reg.get(e).timestamp_seconds for e in v.support if reg.get(e) and reg.get(e).type == "signal"})
+        fids = sorted({f for (r, f) in ctx.images if r == c.rank})
+        if fids and v.status != ClaimStatus.unsupported:
+            ts = {f: ctx.images[(c.rank, f)]["t"] for f in fids}
+            pick = list(dict.fromkeys(min(fids, key=lambda f: abs(ts[f] - t)) for t in (sig_t or [c.interval[0]])))[:4]
+            fr_ids, _ = visible_frames(reg, ctx, c.rank, sorted(pick), [p.id for p in c.participants])
+            v.support += fr_ids
+            v.checks.append(f"masked frames nearest to the evidence: {sorted(pick)}")
         if c.objects:
             near = [s for s in c.signals if s.name == "near_static_object"]
             v.support += [add_signal(reg, s, c.rank) for s in near]

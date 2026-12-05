@@ -7,6 +7,26 @@
 
 **Waiting for the owner's go-ahead before Phase 6** (report + Streamlit UI).
 
+> **IN PROGRESS (2026-12-05): Phase 6 (report + Streamlit UI), not yet finished.**
+> * **Built:**
+>   * `src/accrecon/report_generation.py`: `final_report.json`, plus a PDF rendered only from that file;
+>   * `src/accrecon/pipeline.py`: a background job runner for Phases 0-6;
+>   * `app/streamlit_app.py`;
+>   * `scripts/run_phase6.py`;
+>   * `scripts/check_phase6.py`: 17 checks, 14/14 clips pass;
+>   * `tests/test_phase6.py`: 15 tests pass.
+> * **Phase 5 change:** rule claims now cite the nearest masked frames.
+> * **Verified:**
+>   * an end-to-end upload job on the synthetic clip finished all 7 stages (741 s on the CPU; mostly masking);
+>   * the app loads in the browser.
+> * **Privacy fix:** the app now binds to 127.0.0.1 only. Before this, Streamlit listened on all network interfaces.
+> * **Left to do:**
+>   * finish clicking through the app tabs (Video, Timeline, Evidence, Verification, Report) and fix any issues;
+>   * run the full test suite;
+>   * write `docs/PHASE_6_REPORT.md`;
+>   * update this file and the READMEs (commands: `run_phase6.py`, `check_phase6.py`, `streamlit run app/streamlit_app.py`);
+>   * add streamlit/reportlab/pypdf to `docs/LICENSES.md`.
+
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
 ---

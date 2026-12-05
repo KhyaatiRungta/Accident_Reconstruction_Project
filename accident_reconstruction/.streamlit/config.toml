@@ -1,0 +1,6 @@
+[server]
+address = "127.0.0.1"   # local only: the app shows (masked) incident footage
+headless = true
+
+[browser]
+gatherUsageStats = false
