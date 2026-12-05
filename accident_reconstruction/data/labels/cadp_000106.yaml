@@ -1,0 +1,23 @@
+clip_id: cadp_000106
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+interval:
+- 4.45
+- 5.0
+confidence: high
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 320x240); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+participant_boxes:
+- {role: motorcyclist riding down between the two minibuses, frame: 130, box: [222, 135, 250, 195]}
+- {role: red pickup entering from the lower right, frame: 136, box: [245, 153, 320, 235]}
+participants: []
+event_order:
+- a motorcyclist rides towards the camera between two white minibuses (~3.3-4.4 s)
+- 'contact: a red pickup entering from the lower right strikes the motorcycle (~4.47-4.53 s, frames 134-136)'
+- the rider and motorcycle are pushed along in front of the pickup and lie on the road beside it from ~4.8 s; they stay down to the end
+heldout: true
+drafted_note: 'Phase 7 FRESH held-out clip (CADP extracted_frames/000106, 235 frames, fps ASSUMED 30), chosen after the
+  recall work started but labelled BEFORE any pipeline stage ran on it and before it was used for anything; frozen by
+  SHA-256 in docs/PHASE_7_REPORT.md. The camera may zoom in during the first ~4 s. dha.com.tr logo overlay at lower
+  left. Owner to confirm.'

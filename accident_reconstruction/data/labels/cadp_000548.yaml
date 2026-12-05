@@ -1,0 +1,24 @@
+clip_id: cadp_000548
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+interval:
+- 1.25
+- 1.8
+confidence: medium
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+participant_boxes:
+- {role: motorcyclist crossing in front of the car from the left, frame: 34, box: [525, 460, 615, 585]}
+- {role: blue sedan driving towards the camera, frame: 34, box: [600, 460, 765, 580]}
+participants: []
+event_order:
+- a motorcyclist crosses from the left directly in front of a blue sedan coming towards the camera (~0.7-1.2 s)
+- 'contact: the sedan strikes the motorcycle (~1.27-1.4 s, frames 38-42)'
+- the rider is thrown into the air (~1.6-1.8 s) and lands on the road on the left; the sedan swerves right, hits debris or another object with a burst of dust (~2.3 s) and stops (~3 s); rider and debris stay on the road
+heldout: true
+open_question: the sedan and the motorcycle overlap in the image for several frames before the contact (the motorcycle
+  is in front of the car), so the exact first contact frame is uncertain by about 0.1 s.
+drafted_note: 'Phase 7 FRESH held-out clip (CADP extracted_frames/000548, 232 frames, fps ASSUMED 30), labelled BEFORE
+  any pipeline stage ran on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. Letterbox bands top and bottom; a pole
+  and a sign in the left foreground. Owner to confirm.'

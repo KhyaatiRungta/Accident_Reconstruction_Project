@@ -1,0 +1,22 @@
+clip_id: cadp_000327
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval:
+- 2.35
+- 2.9
+confidence: high
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+participant_boxes:
+- {role: silver minivan moving fast from the lower left, frame: 66, box: [510, 420, 815, 610]}
+- {role: yellow school bus stopped at the junction, frame: 66, box: [800, 280, 1060, 500]}
+participants: []
+event_order:
+- a yellow school bus stands at the stop line; a silver minivan approaches fast from the lower left (~1.7-2.3 s)
+- 'contact: the minivan runs into the rear left of the bus (~2.4-2.47 s, frames 72-74)'
+- the bus is pushed forward and the minivan stops behind it with debris on the road (~2.5-4 s); afterwards the minivan reverses away (~5-7 s)
+heldout: true
+drafted_note: 'Phase 7 FRESH held-out clip (CADP extracted_frames/000327, 219 frames, fps ASSUMED 30), labelled BEFORE
+  any pipeline stage ran on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. ATS red-light camera (Linden NJ); the
+  first frames are a fade-in; street-name and logo overlays. Owner to confirm.'
