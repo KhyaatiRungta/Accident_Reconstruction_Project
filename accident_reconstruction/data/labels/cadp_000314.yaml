@@ -1,0 +1,25 @@
+clip_id: cadp_000314
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval:
+- 1.0
+- 2.4
+confidence: medium
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+participant_boxes:
+- {role: red sedan driving away from the camera and turning across the junction, frame: 34, box: [955, 297, 1070, 380]}
+- {role: dark SUV coming from the right, frame: 34, box: [1052, 260, 1225, 357]}
+event_order:
+- a red sedan drives away from the camera into the junction and turns left (0-1.1 s); a dark SUV approaches from the
+  right
+- 'contact: the SUV strikes the red sedan (~1.2-1.3 s, frames 36-40)'
+- the two stay locked together and slide left (~1.4-1.9 s); the SUV tips onto its side next to the sedan (~1.9-2.3 s)
+  and both come to rest in the junction (~3 s onwards); later traffic stops around them
+heldout: true
+open_question: the sedan hides most of the SUV at the moment of contact, so the exact first contact frame is uncertain
+  by about 0.1 s.
+drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000314, 173 frames, fps ASSUMED 30), labelled BEFORE any
+  pipeline stage ran on it. Red-light camera (ATS caption "Charles County, MD"); the vehicles are distant. A white
+  pickup parked at the left edge is not involved. Owner to confirm.'

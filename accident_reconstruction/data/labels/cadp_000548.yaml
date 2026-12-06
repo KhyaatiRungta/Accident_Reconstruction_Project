@@ -33,3 +33,4 @@ open_question: the sedan and the motorcycle overlap in the image for several fra
 drafted_note: 'Phase 7 FRESH held-out clip (CADP extracted_frames/000548, 232 frames, fps ASSUMED 30), labelled BEFORE
   any pipeline stage ran on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. Letterbox bands top and bottom; a pole
   and a sign in the left foreground. Owner to confirm.'
+split_history: 'held-out until 2026-12-06 (frozen label, result recorded in docs/PHASE_7_REPORT.md); then moved to development for the Phase 3 re-tuning (owner approved). The label text is unchanged.'

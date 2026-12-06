@@ -32,3 +32,4 @@ drafted_note: 'Phase 7 FRESH held-out clip (CADP extracted_frames/000157, 154 fr
   any pipeline stage ran on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. The camera appears to pan or zoom to
   follow the motorcycle: kept only if Phase 0 vetting measures a fixed camera (the selection rule), decided before
   Phase 1. Owner to confirm.'
+split_history: 'held-out until 2026-12-06 (frozen label, result recorded in docs/PHASE_7_REPORT.md); then moved to development for the Phase 3 re-tuning (owner approved). The label text is unchanged.'

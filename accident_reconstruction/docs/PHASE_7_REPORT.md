@@ -233,6 +233,31 @@ resolution, no tiling).** What is gained: the GPU path (masking about 24× faste
 options and the comparison script for later work, and `yolo11n.pt` (the Phase 1 person detector) now pinned in
 `fetch_assets.py`. Before, Ultralytics downloaded it silently, unpinned.
 
+## More data and re-tuning: held-out set 3 (owner go-ahead, 2026-12-06)
+The detector comparison showed that a stronger detector only helps together with re-tuned rules, and that 16
+development clips are too few to re-tune without fitting them. The owner chose to collect more data first.
+**Order of work** (so that the final held-out score is honest):
+1. **Selection, footage only.** Thumbnails (3 frames each) of 250 more CADP folders (every 17th folder at three new
+   offsets) were judged by the same rules as before: fixed view, daylight, at least 100 frames and 320 px width, the
+   incident visible, no circles, arrows or pointers, one camera. 50 passed; 5 duplicates (the same crash uploaded twice)
+   were dropped. Every judgement is in [`data/clip_selection_2026-12-06.tsv`](../data/clip_selection_2026-12-06.tsv).
+2. **Seeded random split** (seed 20261206; two clips that may share a camera kept together): 15 held-out, the rest
+   development. Full-frame review then excluded 4 held-out clips **before any run**, each replaced by a seeded draw from
+   the development clips (seeds 20261207-20261210): 000238 (a mouse pointer drawn on the video follows the truck), 000654
+   (the collision happens just outside the picture), 000709 (no clear collision: a car passes close to a cyclist) and
+   001258 (no collision found in the full clip).
+3. **Normal traffic:** 8 more UA-DETRAC test sequences (first 500 frames, daylight or dusk, different sites), split 4/4
+   by the same seed. Held-out: MVI_39311, 40743, 40855, 40903.
+4. **Labels for the 19 held-out clips were drafted from full-frame contact sheets and committed before any pipeline
+   stage ran on them.** Frozen SHA-256 (LF bytes as committed): 000000 `643f4f78…c5dc`, 000204 `516ee58d…abda`, 000267 `3b71d9a4…d7a1`, 000301 `b2e0925d…1eca`, 000314 `57420eb3…183b`, 000323 `0b931565…34a3`, 000331 `3fa71ab0…b92d`, 000352 `d875f34f…0740`, 000391 `c4074a21…778f`, 000977 `d00498eb…0675`, 001117 `890cf4eb…c812`, 001207 `807c8150…035a`, 001266 `a356bae8…d45a`, 001309 `3ebe2c2d…8b4b`, 001368 `b56c4033…9886`, MVI_39311 `93b690d6…30b5`, MVI_40743 `8d6d3c4a…e6f5`, MVI_40855 `c7886a92…4542`, MVI_40903 `1903a7fb…9f4f`.
+5. The 8 clips that had been held out before (the six fresh CADP clips and the two Commons clips) have been run and
+   their results seen, so they **moved to development** (manifest `split = dev`, a `split_history` line in each label;
+   label text unchanged).
+
+Several held-out labels note a camera that seems to pan or zoom (000323, 000331, 000352, 000391, 000977, 001309). As
+before, the fixed-view rule is the Phase 0 vetting measurement: a clip it measures as moving is excluded and reported,
+not relabelled.
+
 ## Results (full tables in [`PHASE_7_METRICS.md`](PHASE_7_METRICS.md))
 **End to end** (development: 14 scored clips, including the 3 clips moved from held-out; held-out: the 6 fresh
 clips and the 2 normal-traffic clips):

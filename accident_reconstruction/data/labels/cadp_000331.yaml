@@ -1,0 +1,27 @@
+clip_id: cadp_000331
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval:
+- 2.5
+- 3.3
+confidence: medium
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720, pillarboxed); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in
+# that frame.
+participant_boxes:
+- {role: black SUV coming from the right and turning across (striking vehicle), frame: 70, box: [519, 283, 704, 421]}
+- {role: silver SUV waiting at the left, frame: 70, box: [169, 395, 419, 598]}
+- {role: blue sedan driving alongside the black SUV, frame: 70, box: [312, 302, 535, 418]}
+event_order:
+- a blue sedan and a black SUV come from the right along the road; the black SUV swings left towards a silver SUV waiting
+  in the foreground (~2.0-2.6 s)
+- 'contact: the black SUV strikes the front of the silver SUV (~2.7 s, frames 80-82); the blue sedan is next to them'
+- the black SUV pushes on and turns towards the camera (~2.8-3.4 s); something pink (possibly a person) is visible
+  between the vehicles (~3.0-3.3 s); the black SUV rolls out at the bottom left (~3.5 s onwards)
+heldout: true
+open_question: the picture seems to zoom in at about 2.8 s (likely an edit in the compilation); whether this clip counts
+  as a fixed view is decided by the Phase 0 vetting measurement. Whether the blue sedan is touched is unclear.
+drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000331, 168 frames, fps ASSUMED 30), labelled BEFORE any
+  pipeline stage ran on it. Drawn as a replacement for 000709 (seeded draw from the development clips). Owner to
+  confirm.'

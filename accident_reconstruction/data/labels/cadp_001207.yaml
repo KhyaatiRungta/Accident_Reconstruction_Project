@@ -1,0 +1,24 @@
+clip_id: cadp_001207
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval:
+- 6.5
+- 7.2
+confidence: high
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+participant_boxes:
+- {role: silver sedan driving away from the camera into the junction, frame: 194, box: [736, 269, 857, 359]}
+- {role: dark pickup crossing fast from the right, frame: 194, box: [969, 261, 1250, 340]}
+event_order:
+- a silver sedan passes the camera and drives into the junction (4.0-6.4 s); a dark pickup crosses fast from the right
+  (~6.2 s, motion-blurred)
+- 'contact: the pickup strikes the front of the sedan (~6.7 s, frames 200-202)'
+- the sedan is spun round and pushed left alongside the pickup (~6.8-7.5 s); both stop together in the junction (~7.6 s
+  onwards)
+heldout: true
+open_question: null
+drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/001207, 257 frames, fps ASSUMED 30), labelled BEFORE any
+  pipeline stage ran on it. Red-light camera (ATS caption "West Miami, FL"); a parked dark SUV in the left foreground is
+  not involved. Owner to confirm.'

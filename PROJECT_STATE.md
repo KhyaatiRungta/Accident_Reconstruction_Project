@@ -1,6 +1,6 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-06 (Phase 7: detection on the GPU server)
+**Last updated:** 2026-12-06 (Phase 7: more data and re-tuning, held-out set 3 frozen)
 **One-line status:** All phases (0–7) are done.
 * Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
 * Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
@@ -14,7 +14,9 @@
   * Larger models, upscaling and tiling detect more objects; yolo11x detects 15/18 labelled road users vs 12/18. But all of them make the **whole pipeline worse** (development 4/10 vs 6/10, with new false alarms), because the Phase 3 rules are tuned to yolo11s.
   * **The configuration is unchanged.** A stronger detector needs re-tuned rules and more development data.
 
-**Next: the owner decides the next recall step** (re-tune Phase 3 for a stronger detector with more data, or a VLM screening fallback; see *Next steps*).
+* **More data and re-tuning** (owner chose this, 2026-12-06): 250 more CADP folders judged by footage; **held-out set 3 (15 CADP + 4 UA-DETRAC) labelled and frozen before any run**; the 8 clips held out before moved to development; about 31 new CADP and 4 UA-DETRAC development clips being labelled.
+
+**Next: label the new development clips (owner confirms), run Phases 0–2 on the GPU, re-tune Phase 3 with leave-one-clip-out scoring, then run held-out set 3 once.**
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -138,7 +140,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 1. **Candidate recall on new footage** (fresh held-out 1/6; most important gap). Tried: GPU detection with larger models, upscaling and tiling. They detect more objects but make the pipeline worse with the current rules (Phase 7 report, *Detection on the GPU server*). Options:
    * (a) more development clips (masking now takes minutes on the GPU), then re-tune Phase 3 for yolo11x;
    * (b) a VLM screening fallback when Phase 3 finds nothing (VLM-only windows always go to review).
-   Either way, measure on another freshly frozen held-out set. Needs the owner's decision.
+   Either way, measure on another freshly frozen held-out set. **Decided 2026-12-06: (a).** Held-out set 3 is frozen (19 clips, Phase 7 report); now: label the new development clips, run Phases 0–2 on the GPU, re-tune with leave-one-clip-out scoring, run held-out set 3 once.
 2. Phase 3 in dense two-wheeler traffic, small-object detection (SAHI), moving-camera compensation: measure only on held-out clips.
 3. Optional VLM experiments: a prompt without CV hints; native video input.
 4. Reviewer actions in the app; authentication before anything is shared; a small user study.
@@ -152,7 +154,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 | Phase 4 further experiments | no-CV-hint prompt / video input / none | The 8B upgrade is done and adopted (owner approved trying 8B on 2026-12-05). |
 | 000237: second party? | keep `vehicle_object` only / also record a possible vehicle_vehicle contact | A silver car (V16/V33) is at the truck front at ~1.87–2.03 s; contact can't be confirmed. Recorded in that label's `open_question`. |
 | 08PPP (snow skids) | label specific skid events / keep it out of scoring | It is unlabelled and unscored now. |
-| Next recall step | re-tune Phase 3 for yolo11x with more development data / VLM screening fallback / both / stop here | Fresh held-out recall is 1/6; a stronger detector alone makes the pipeline worse (development 6/10 → 4/10). |
+| Next recall step | **decided 2026-12-06: more development data, then re-tune Phase 3** (VLM screening fallback kept as an option) | Fresh held-out recall was 1/6; a stronger detector alone makes the pipeline worse (development 6/10 → 4/10). |
 | Ultralytics usage sync | leave on / `yolo settings sync=False` | Ultralytics sends anonymous usage events by default; a machine setting, not changed. |
 | Repo visibility | public now / private | The owner plans to make it private later. Advice: no licence file while it may go private; AGPL-3.0 if it stays public (YOLO is AGPL). Going private later doesn't undo existing clones or forks. |
 | Windows username in docs | leave / make paths generic | 2 files (e.g. `accident_reconstruction/README.md`) contain local `C:\Users\...` paths. |
@@ -293,3 +295,4 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
     * new options, off by default: `ACCRECON_DEVICE`, `detection.upscale`, tiled detection (`detection.sahi`);
     * `scripts/exp_detection.py`; yolo11n/m/l/x pinned in `fetch_assets.py`.
   * 10 detector settings compared; yolo11x and tiling compared end to end. All are worse end to end with the current rules, so the configuration is unchanged. 179 tests pass.
+  * **More data and re-tuning, held-out set 3** (owner go-ahead, 2026-12-06): thumbnails of 250 more CADP folders judged by footage rules (50 pass, 5 duplicates); seeded split; 4 held-out clips excluded on full frames before any run and replaced by seeded draws; 19 held-out labels (15 CADP, 4 UA-DETRAC) committed and hash-frozen before any run; the 8 previously held-out clips moved to development. Selection record: `data/clip_selection_2026-12-06.tsv`.

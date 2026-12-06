@@ -34,3 +34,4 @@ drafted_note: 'Phase 7 FRESH held-out clip (CADP extracted_frames/000344, 290 fr
   runs 7:12:27-7:12:39 for 290 frames, i.e. about 24-25 fps, so times may be about 20 % short), labelled BEFORE any
   pipeline stage ran on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. Sri Lanka police CCTV; clock and caption
   overlays. Owner to confirm.'
+split_history: 'held-out until 2026-12-06 (frozen label, result recorded in docs/PHASE_7_REPORT.md); then moved to development for the Phase 3 re-tuning (owner approved). The label text is unchanged.'

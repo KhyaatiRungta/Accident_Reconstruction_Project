@@ -8,3 +8,4 @@ participants: []
 event_order: []
 heldout: true
 drafted_note: 'Phase 7 held-out clip. Label drafted 2026-12-05 from a 30-frame contact sheet of the original video BEFORE any pipeline stage was run on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. Owner to confirm.'
+split_history: 'held-out until 2026-12-06 (frozen label, result recorded in docs/PHASE_7_REPORT.md); then moved to development for the Phase 3 re-tuning (owner approved). The label text is unchanged.'

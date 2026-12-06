@@ -21,6 +21,8 @@ python scripts/preview_clip.py data/raw/<file>.mp4 --clip-id clip_001
 ## Clip set (assembled 2026-11-30)
 Each clip was vetted with `python scripts/vet_clips.py` (camera stability, properties), which writes `data/clip_vetting.csv`. Rebuild everything with `python scripts/build_clips.py`; the downloaded source material must be in `data/raw/{cadp,commons,ua_detrac}/`.
 
+How the 2026-12-06 clips were chosen (thumbnail judgement of 250 CADP folders, duplicates, seeded split, exclusions before any run): `data/clip_selection_2026-12-06.tsv` and `docs/PHASE_7_REPORT.md` (*held-out set 3*).
+
 | clip_id | type (provisional) | source / licence | what it shows | caveats |
 |---|---|---|---|---|
 | cadp_0IPAgFHyRVI | vehicle_vehicle | CADP segments 001–011 joined | intersection crash, rollover, ~2.5–3.5 s | 352x240; tiny timing gaps at the joins |

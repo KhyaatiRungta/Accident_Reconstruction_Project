@@ -48,13 +48,21 @@ ASSUMED_FPS = 30
 FPS_OVERRIDE = {"000351": 25.0}  # OSD clock: f68 10:35:03 -> f408 10:35:17 => ~24-25 fps
 FRAME_CLIPS = {f"cadp_frames_{k}": k for k in
                ["000264", "000339", "000351", "000198", "000237", "000318", "000309", "000222", "000246",
-                "000106", "000157", "000327", "000344", "000548", "000854"]}
+                "000106", "000157", "000327", "000344", "000548", "000854",
+                # Phase 7 held-out set 3 (2026-12-06): labels frozen before any run
+                "000000", "000204", "000267", "000301", "000314", "000323", "000331", "000352", "000391", "000977",
+                "001117", "001207", "001266", "001309", "001368"]}
 
 UADETRAC = ROOT / "data" / "raw" / "ua_detrac"
 UADETRAC_FPS = 25  # documented by UA-DETRAC
 UADETRAC_CLIPS = {"uadetrac_MVI_39501": "detrac_69_MVI_39501", "uadetrac_MVI_39511": "detrac_70_MVI_39511",
                   "uadetrac_MVI_39361": "detrac_66_MVI_39361",  # first 500 frames only
-                  "uadetrac_MVI_40773": "detrac_82_MVI_40773"}  # first 500 frames, night
+                  "uadetrac_MVI_40773": "detrac_82_MVI_40773",  # first 500 frames, night
+                  # 2026-12-06, first 500 frames each: normal traffic for false alarms (4 held-out, 4 development)
+                  "uadetrac_MVI_39311": "detrac_65_MVI_39311", "uadetrac_MVI_39401": "detrac_68_MVI_39401",
+                  "uadetrac_MVI_40701": "detrac_71_MVI_40701", "uadetrac_MVI_40743": "detrac_76_MVI_40743",
+                  "uadetrac_MVI_40855": "detrac_91_MVI_40855", "uadetrac_MVI_40864": "detrac_93_MVI_40864",
+                  "uadetrac_MVI_40892": "detrac_95_MVI_40892", "uadetrac_MVI_40903": "detrac_98_MVI_40903"}
 
 
 COMMONS = ROOT / "data" / "raw" / "commons"

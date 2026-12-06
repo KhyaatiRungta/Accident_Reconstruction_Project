@@ -1,0 +1,27 @@
+clip_id: cadp_001117
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval:
+- 5.5
+- 6.2
+confidence: medium
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720, pillarboxed: the picture spans about x 80-1200); scripts/map_participants.py turns each box into the
+# Phase 2 track ID with the highest IoU in that frame.
+participant_boxes:
+- {role: dark sedan coming from the left (striking car), frame: 164, box: [262, 160, 392, 228]}
+- {role: white car crossing ahead of it, frame: 164, box: [350, 141, 428, 192]}
+- {role: pedestrian on the crossing at the right (struck afterwards), frame: 164, box: [614, 142, 641, 200]}
+event_order:
+- a dark sedan drives fast from the left towards a white car turning across the junction (~5.3-5.6 s)
+- 'contact: the dark sedan strikes the side of the white car (~5.6-5.8 s, frames 168-174)'
+- the dark sedan is deflected towards the camera and slides right; it reaches the pedestrian on the crossing (~6.6-7.3
+  s), who is knocked aside and falls (~7.3-8.0 s); the sedan stops in the foreground with debris and dust; the white car
+  rolls on to the right
+heldout: true
+open_question: two contacts (car-car, then the sliding car and a pedestrian about 1.3 s later); labelled by the first.
+  The dark sedan is motion-blurred at frame 164, so its box is rough.
+drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/001117, 504 frames, fps ASSUMED 30), labelled BEFORE any
+  pipeline stage ran on it. Pillarboxed, small and distant at the top of the picture; long shadow in the foreground.
+  Owner to confirm.'

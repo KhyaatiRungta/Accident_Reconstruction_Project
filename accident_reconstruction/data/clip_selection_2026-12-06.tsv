@@ -1,0 +1,251 @@
+cadp_folder	thumbnail_judgement	split	note
+000000	yes	test	day fixed, two-wheelers fall at a junction
+000008	no	-	dusk, heavy blur (not clearly daylight)
+000012	no	-	night
+000017	maybe	-	day fixed junction, incident not visible in thumbs
+000025	maybe	-	day fixed, far junction
+000029	yes	dev	day fixed, collision in the background
+000034	no	-	night, rain glare
+000042	yes	dev	day fixed, car hits pole
+000046	maybe	-	day fixed, pillarboxed, two-wheeler near cars
+000051	yes	dev	day fixed junction, motorcyclists down after a minibus/car
+000059	no	-	night
+000063	no	-	night
+000068	maybe	-	day fixed, truck in multi-vehicle crash, busy
+000076	no	-	34 frames
+000080	no	-	88 frames
+000085	no	-	31 frames
+000093	no	-	view mostly blocked by a tree
+000097	no	-	98 frames
+000102	maybe	-	day rain roundabout, incident not visible in thumbs
+000110	maybe	-	dusk rain, incident not visible
+000114	no	-	night
+000119	yes	dev	day rain roundabout, two cars collide
+000127	no	-	night
+000131	no	-	night
+000136	yes	dev	day fixed, car overturns behind a truck
+000144	no	-	view changes between thumbs (several cameras)
+000148	maybe	-	day fixed, far crash
+000153	no	-	night
+000161	yes	dev	overcast day fixed, motorcycle and car
+000165	maybe	-	day fixed, crash bottom-left at the edge
+000170	no	-	night
+000178	no	-	dusk, dark
+000182	no	-	night
+000187	no	-	night
+000195	maybe	-	day fixed, incident not visible
+000199	no	-	91 frames
+000204	yes	test	day fixed, motorcycle falls
+000212	yes	dev	day fixed, car crash with debris
+000216	maybe	-	day fixed, pillarboxed roundabout
+000221	yes	dev	day fixed, truck overturns
+000229	no	-	red circle drawn on frames
+000233	maybe	-	day fixed, far and small
+000238	no	excluded	mouse pointer drawn on the video follows the truck (excluded after split, before any run)
+000246	used	-	already a development clip
+000250	no	-	72 frames
+000255	maybe	-	day fixed, incident not visible
+000263	no	-	motorcycle slips on a porch, not a road
+000267	yes	test	day fixed, motorcyclist and truck
+000272	no	-	75 frames
+000280	maybe	-	day rain, auto-rickshaw and car
+000284	no	-	64 frames
+000289	maybe	-	day fixed roundabout, truck
+000297	yes	dev	day fixed, car and motorcycle
+000301	yes	test	day fixed, cyclist struck
+000306	maybe	-	day fixed, truck load
+000314	yes	test	day fixed junction, car crash
+000318	used	-	used earlier
+000323	yes	test	day fixed, multi-vehicle crash
+000331	yes	test	day fixed, two cars collide
+000335	maybe	-	day parking lot, loose wheel
+000340	maybe	-	day fixed pillarboxed, multi-vehicle
+000348	maybe	-	day fixed, motorcycle already down at q1
+000352	yes	test	day fixed, motorcycle falls near bus
+000357	no	-	night
+000365	no	-	night
+000369	no	-	night fog
+000374	maybe	-	day rain, incident not visible
+000382	maybe	-	day, incident not visible
+000386	no	-	red circles
+000391	yes	test	day fixed, motorcyclist struck by car
+000399	maybe	-	day fixed pillarboxed, motorcycle down early
+000403	yes	dev	day fixed, car overturns
+000408	maybe	-	day highway, far
+000416	no	-	night
+000420	no	-	night, 85 frames
+000425	maybe	-	day, trucks, incident not visible
+000433	yes	dev	day fixed, two cars collide
+000437	maybe	-	day, parked cars, incident not visible
+000442	no	-	red circles
+000450	no	-	night, red circles
+000454	maybe	-	day fixed junction, incident not visible
+000459	maybe	-	day snow, incident not visible
+000467	maybe	-	day fixed junction
+000471	maybe	-	day fixed, far
+000476	no	-	snow and fog pile-up, 4332 frames
+000484	no	-	80 frames
+000488	dup	-	same footage as 000773 (white van, truck; two uploaders)
+000493	no	-	arrows drawn
+000501	maybe	-	day, close view
+000505	no	-	night
+000510	maybe	-	day rain, rider already down at q1
+000518	no	-	red circles
+000522	no	-	night
+000527	maybe	-	day, falling load
+000535	no	-	62 frames
+000539	maybe	-	day fixed, bus
+000544	no	-	night
+000552	no	-	dusk
+000556	dup	-	same camera and incident as 000391 (PS EAST-F, 14 Oct 2011 07:08)
+000561	yes	dev	day fixed, motorcycles collide
+000569	no	-	89 frames
+000573	no	-	night
+000578	no	-	night infrared
+000586	maybe	-	day, incident not visible
+000590	no	-	snowstorm pile-up, about 5500 frames (same highway camera as 000476)
+000595	no	-	46 frames
+000603	maybe	-	day, car into wall
+000607	yes	dev	day fixed, car hits auto-rickshaw
+000612	no	-	red circles
+000620	no	-	red circle
+000624	maybe	-	day, high and far
+000629	no	-	snow, 5500 frames
+000637	no	-	night
+000641	no	-	night, 43 frames
+000646	maybe	-	day fixed, text overlay, incident not visible
+000654	no	excluded	the collision happens just outside the left edge; contact not visible (excluded after split, before any run)
+000658	yes	dev	day fixed, motorcyclist down after a car
+000663	maybe	-	day pillarboxed, incident not clear
+000671	maybe	-	day pillarboxed, collision, subtitles at the end
+000675	no	-	71 frames
+000680	maybe	-	day fixed, scooter and car
+000688	no	-	98 frames
+000692	no	-	96 frames
+000697	yes	dev	day fixed, cyclist and car
+000705	no	-	97 frames
+000709	no	excluded	no clear collision: a car passes very close to a cyclist, nobody falls (excluded after split, before any run)
+000714	maybe	-	day, high and far
+000722	no	-	red arrow
+000726	no	-	32 frames
+000731	no	-	night, 89 frames
+000739	no	-	red circle
+000743	no	-	red circles
+000748	no	-	red circles
+000756	yes	dev	day fixed junction, two cars collide
+000760	yes	dev	day fixed junction, two cars collide
+000765	no	-	night
+000773	dup	-	same footage as 000488
+000777	no	-	red circles
+000782	no	-	red circles, night
+000790	maybe	-	day fixed, far
+000794	no	-	night
+000799	maybe	-	day fixed, truck
+000807	maybe	-	day fixed, far truck
+000811	maybe	-	day fixed, truck and pedestrian
+000816	no	-	view partly blocked
+000824	yes	dev	day fixed, car strikes pedestrian
+000828	maybe	-	day, incident not visible
+000833	maybe	-	day, rider down at q1, subtitles
+000841	no	-	night
+000845	no	-	night
+000850	yes	dev	day fixed, two motorcycles collide
+000858	yes	dev	day fixed, car and two-wheeler
+000862	maybe	-	day pillarboxed
+000867	dup	-	same scene as 000212 (same junction, same timestamp)
+000875	no	-	tunnel lighting
+000879	yes	dev	day fixed, crash with dust and debris
+000884	maybe	-	low quality, truck fire
+000892	no	-	62 frames
+000896	no	-	69 frames
+000901	no	-	80 frames
+000909	no	-	72 frames
+000913	yes	dev	day fixed, bus and pickup hit a kiosk
+000918	no	-	76 frames
+000926	maybe	-	day snow, car skids
+000930	maybe	-	day, nothing visible
+000935	no	-	night
+000943	no	-	night
+000947	maybe	-	day pillarboxed, far
+000952	maybe	-	day pillarboxed
+000960	maybe	-	day fixed, rider down at q1
+000964	maybe	-	day fixed, rider down at q1
+000969	maybe	-	day fixed, rider down at q1
+000977	yes	test	day fixed, motorcyclist falls
+000981	maybe	-	day fixed busy, bus
+000986	maybe	-	day, incident not visible
+000994	no	-	night
+000998	maybe	-	day fixed, incident not visible
+001003	maybe	-	snow, far
+001011	no	-	64 frames
+001015	no	-	night
+001020	maybe	-	day pillarboxed, motorcycle
+001028	no	-	red circle
+001032	no	-	red circles
+001037	no	-	red circles
+001045	no	-	red circles
+001049	no	-	red circles
+001054	no	-	red circles
+001062	no	-	red circles
+001066	no	-	red circles
+001071	no	-	red circles
+001079	no	-	red circles
+001083	no	-	red circles
+001088	no	-	red circles
+001096	yes	dev	day fixed, motorcyclists fall at a junction
+001100	no	-	26 frames
+001105	dup	-	same footage as 000913 (Ramniwasbagh)
+001113	yes	dev	day pillarboxed, two cars collide
+001117	yes	test	day pillarboxed, collision at a junction
+001122	maybe	-	day snow, bus and truck
+001130	no	-	red circle
+001134	maybe	-	day, car and pedestrian
+001139	no	-	night
+001147	no	-	night
+001151	no	-	night
+001156	no	-	night
+001164	no	-	night
+001168	no	-	night
+001173	no	-	night
+001181	no	-	night
+001185	no	-	grayscale low light
+001190	no	-	night
+001198	no	-	night
+001202	no	-	night
+001207	yes	test	day fixed junction, car crash
+001215	maybe	-	day toll plaza, 1384 frames
+001219	no	-	dusk, 300 px wide
+001224	maybe	-	day pillarboxed
+001232	no	-	several cameras
+001236	no	-	night
+001241	maybe	-	day pillarboxed, nothing visible
+001249	yes	dev	day pillarboxed, car overturns
+001253	no	-	dusk, headlights
+001258	no	excluded	no clear collision found in the full clip (busy street, a dog crossing) (excluded after split, before any run)
+001266	yes	test	day fixed, car strikes pedestrian
+001270	no	-	red circle
+001275	no	-	03:43, truck crash
+001283	no	-	red circles
+001287	maybe	-	day junction, car crash
+001292	yes	dev	day fixed junction, car crash
+001300	yes	dev	day fixed, motorcycle and car
+001304	yes	dev	day fixed, vehicles collide
+001309	yes	test	day pillarboxed, car strikes motorcyclist
+001317	maybe	-	day, bus
+001321	no	-	82 frames
+001326	maybe	-	day, scooter falls at crosswalk
+001334	no	-	red dot drawn
+001338	no	-	view changes
+001343	yes	dev	day pillarboxed, taxi strikes pedestrian
+001351	no	-	night
+001355	no	-	arrows drawn
+001360	maybe	-	day, pedestrians
+001368	yes	test	day rain, tanker truck crash
+001372	yes	dev	day fixed, van hits taxi
+001377	no	-	night
+001385	maybe	-	day, incident not visible
+001389	no	-	night
+001394	no	-	red circle, night
+001402	no	-	dark
+001406	yes	dev	day snow, bus collision
+001411	maybe	-	snow, far

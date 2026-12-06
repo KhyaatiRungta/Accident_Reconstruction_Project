@@ -32,3 +32,4 @@ drafted_note: 'Phase 7 FRESH held-out clip (CADP extracted_frames/000106, 235 fr
   recall work started but labelled BEFORE any pipeline stage ran on it and before it was used for anything; frozen by
   SHA-256 in docs/PHASE_7_REPORT.md. The camera may zoom in during the first ~4 s. dha.com.tr logo overlay at lower
   left. Owner to confirm.'
+split_history: 'held-out until 2026-12-06 (frozen label, result recorded in docs/PHASE_7_REPORT.md); then moved to development for the Phase 3 re-tuning (owner approved). The label text is unchanged.'

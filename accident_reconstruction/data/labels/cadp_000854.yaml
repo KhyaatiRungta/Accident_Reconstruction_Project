@@ -32,3 +32,4 @@ open_question: a low-speed contact seen at an angle; the exact first contact fra
 drafted_note: 'Phase 7 FRESH held-out clip (CADP extracted_frames/000854, 439 frames, fps ASSUMED 30), labelled BEFORE
   any pipeline stage ran on it; frozen by SHA-256 in docs/PHASE_7_REPORT.md. Long lead-in (about 8 s of normal
   traffic before the contact); caption overlay top left; the last frames fade out. Owner to confirm.'
+split_history: 'held-out until 2026-12-06 (frozen label, result recorded in docs/PHASE_7_REPORT.md); then moved to development for the Phase 3 re-tuning (owner approved). The label text is unchanged.'
