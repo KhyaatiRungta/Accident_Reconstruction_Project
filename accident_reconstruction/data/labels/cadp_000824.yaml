@@ -1,0 +1,24 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_000824
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+interval: [0.35, 0.8]
+confidence: high
+participant_boxes:
+- role: pedestrian crossing the road
+  frame: 8
+  box: [520, 513, 630, 697]
+- role: dark car coming from the left
+  frame: 14
+  box: [255, 590, 580, 718]
+event_order:
+- a pedestrian walks across the road (0-0.4 s)
+- 'contact: a dark car coming from the left strikes the pedestrian (~0.43-0.47 s, frames 12-14)'
+- the pedestrian is thrown over the car and lands on the road ahead of it (~0.7-2.1 s); the car swerves to the left kerb
+  and stops; the pedestrian lies on the road to the end
+heldout: false
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/000824, 125 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 1280x720 compilation footage ('COMPILATION'
+  caption), purple colour cast; the clip starts just before the impact.

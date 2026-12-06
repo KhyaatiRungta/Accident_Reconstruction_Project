@@ -1,0 +1,25 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_000850
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+type_note: two-wheeler against two-wheeler (the taxonomy has no such type; as in cadp_000246)
+interval: [2.3, 2.8]
+confidence: high
+participant_boxes:
+- role: red motorcycle with a rider in white entering from the lower left
+  frame: 68
+  box: [79, 405, 271, 645]
+- role: scooter with a rider in a striped shirt riding towards the camera
+  frame: 68
+  box: [364, 300, 457, 529]
+event_order:
+- a scooter rides down towards the camera; a red motorcycle enters from the lower left (1.7-2.3 s)
+- 'contact: the two collide (~2.45-2.6 s, frames 74-78)'
+- the red motorcycle and its rider fall; both riders are on the road beside the parked motorcycles (~2.7-5 s) and get up;
+  the picture fades to black from ~5.3 s
+heldout: false
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/000850, 182 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 1280x720; parked motorcycles along the right
+  pavement are not involved.

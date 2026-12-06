@@ -106,7 +106,7 @@ cadp_folder	thumbnail_judgement	split	note
 000590	no	-	snowstorm pile-up, about 5500 frames (same highway camera as 000476)
 000595	no	-	46 frames
 000603	maybe	-	day, car into wall
-000607	yes	dev	day fixed, car hits auto-rickshaw
+000607	yes	excluded	day fixed, car hits auto-rickshaw; excluded from development on the full frames: colliding road users not identifiable: a motion-blurred white car crosses the frame at frames 218-236, a pedestrian on the crossing disappears behind it and dust hides the right edge; whether the car struck the pedestrian, a rickshaw outside the view, or both cannot be seen
 000612	no	-	red circles
 000620	no	-	red circle
 000624	maybe	-	day, high and far
@@ -122,7 +122,7 @@ cadp_folder	thumbnail_judgement	split	note
 000680	maybe	-	day fixed, scooter and car
 000688	no	-	98 frames
 000692	no	-	96 frames
-000697	yes	dev	day fixed, cyclist and car
+000697	yes	excluded	day fixed, cyclist and car; excluded from development on the full frames: no collision visible on the full frames: a white car turns in among several cyclists and stops, no road user is seen to be struck or fall (a bicycle wheel at the lower left is already on the ground); the screening note 'cyclist and car' came from a thumbnail
 000705	no	-	97 frames
 000709	no	excluded	no clear collision: a car passes very close to a cyclist, nobody falls (excluded after split, before any run)
 000714	maybe	-	day, high and far
@@ -160,7 +160,7 @@ cadp_folder	thumbnail_judgement	split	note
 000896	no	-	69 frames
 000901	no	-	80 frames
 000909	no	-	72 frames
-000913	yes	dev	day fixed, bus and pickup hit a kiosk
+000913	yes	excluded	day fixed, bus and pickup hit a kiosk; excluded from development on the full frames: more than one camera: the first frames (date stamp 04/09/11, 'PRESET 1') come from a different camera than the rest (date stamp 18/10/11); the footage rules require one camera
 000918	no	-	76 frames
 000926	maybe	-	day snow, car skids
 000930	maybe	-	day, nothing visible
@@ -236,7 +236,7 @@ cadp_folder	thumbnail_judgement	split	note
 001326	maybe	-	day, scooter falls at crosswalk
 001334	no	-	red dot drawn
 001338	no	-	view changes
-001343	yes	dev	day pillarboxed, taxi strikes pedestrian
+001343	yes	excluded	day pillarboxed, taxi strikes pedestrian; excluded from development on the full frames: green arrows are drawn on the first frames (pointing at the taxi); the footage rules exclude circles, arrows and pointers
 001351	no	-	night
 001355	no	-	arrows drawn
 001360	maybe	-	day, pedestrians

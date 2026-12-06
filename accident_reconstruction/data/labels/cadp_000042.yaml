@@ -1,0 +1,25 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 320x180); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_000042
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval: [1.85, 2.15]
+confidence: medium
+participant_boxes:
+- role: red pickup coming down the road from the top
+  frame: 50
+  box: [155, 80, 200, 113]
+- role: white sedan entering from the bottom
+  frame: 58
+  box: [158, 135, 218, 180]
+event_order:
+- a red pickup drives down the road towards the camera (0-1.7 s)
+- 'contact: a white sedan entering from the bottom collides with the pickup (~1.93-2.0 s, frames 58-60)'
+- both slide to the right; the pickup ends turned across the road (~2.5 s onwards)
+heldout: false
+open_question: the camera seems to pan or zoom after ~2.8 s (Phase 0 vetting decides); the screening note said 'car hits
+  pole', but the full frames show two vehicles.
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/000042, 226 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 320x180; kemalist2008 watermark; a red light
+  pole reflection is drawn in the middle of the frame.

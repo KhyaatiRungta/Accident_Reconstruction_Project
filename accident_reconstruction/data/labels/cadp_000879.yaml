@@ -1,0 +1,25 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_000879
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval: [4.85, 5.5]
+confidence: low
+participant_boxes:
+- role: white box lorry coming left along the far carriageway out of control
+  frame: 146
+  box: [718, 230, 995, 410]
+- role: dark car in its path on the far side
+  frame: 146
+  box: [500, 298, 620, 346]
+event_order:
+- a white box lorry comes along the far carriageway from the right raising dust, past a parked flatbed (3.5-4.9 s)
+- 'contact: it runs into a dark car in its path (~5.0-5.25 s, frames 150-158); debris flies across the road'
+- dense dust covers the scene (~6-15 s); a damaged red car and people on the road appear as it clears (~16 s onwards)
+heldout: false
+open_question: the parked flatbed and the dust hide much of the impact, so the struck vehicle and the contact time are uncertain;
+  other vehicles may have been hit in the dust.
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/000879, 796 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 1280x720, 26.5 s; the camera caption at the
+  top; dust hides most of the aftermath.

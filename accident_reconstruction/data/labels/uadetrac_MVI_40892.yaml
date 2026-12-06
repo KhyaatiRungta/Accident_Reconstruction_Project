@@ -1,0 +1,10 @@
+clip_id: uadetrac_MVI_40892
+status: draft
+drafted_by: assistant
+incident_type: no_incident
+interval: null
+confidence: high
+participants: []
+event_order: []
+heldout: false
+drafted_note: 'Phase 7 development clip for the Phase 3 re-tuning (UA-DETRAC test sequence, first 500 frames at 25 fps). Normal traffic, checked on a contact sheet of every 100th frame before any run.'

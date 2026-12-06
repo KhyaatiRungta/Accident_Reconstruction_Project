@@ -1,0 +1,26 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 640x360); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_000212
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval: [2.35, 2.95]
+confidence: medium
+participant_boxes:
+- role: pink car moving fast to the left (motion-blurred)
+  frame: 80
+  box: [455, 148, 565, 205]
+- role: silver car at the right edge that spins afterwards
+  frame: 80
+  box: [570, 165, 640, 232]
+event_order:
+- a pink car enters fast from the right edge (~2.2 s)
+- 'contact: it clips a silver car at the right edge (~2.5-2.65 s, frames 74-80)'
+- the pink car runs on out of the frame to the left; the silver car spins with tyre smoke in the middle of the road for
+  several seconds (~3-10 s)
+heldout: false
+open_question: the pink car is heavily motion-blurred and the first contact is at the right border, so contact is inferred
+  from the silver car's spin starting there.
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/000212, 306 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 640x360, night-to-dusk lighting with a recorder
+  caption on the top line; a duplicate of this footage (000867) was dropped at screening.

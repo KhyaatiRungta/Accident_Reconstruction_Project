@@ -1,0 +1,24 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 480x360); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_000297
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vru
+interval: [2.8, 3.3]
+confidence: high
+participant_boxes:
+- role: white sedan driving up from the lower left
+  frame: 80
+  box: [132, 203, 233, 270]
+- role: motorcyclist crossing from the right
+  frame: 80
+  box: [325, 200, 388, 260]
+event_order:
+- a white sedan drives up from the lower left; a motorcyclist crosses its path from the right (1.3-2.8 s)
+- 'contact: the sedan strikes the motorcycle head on (~2.95-3.05 s, frames 88-92)'
+- the motorcycle and rider fall in front of the sedan and lie on the crossing (~3.3 s onwards); people walk over to them
+  from ~8.8 s
+heldout: false
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/000297, 367 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 480x360; 'SOUTH ASIAN TELEVISION' watermark;
+  the minibus at the far left is not involved.

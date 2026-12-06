@@ -1,0 +1,22 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_001249
+status: draft
+drafted_by: assistant
+incident_type: single_vehicle
+interval: [2.0, 3.1]
+confidence: low
+participant_boxes:
+- role: dark car rolling over behind the traffic-sign post
+  frame: 64
+  box: [555, 100, 662, 166]
+event_order:
+- a dark car comes left along the far road (1.5-2.0 s)
+- 'loss of control: it rolls over just behind a traffic-sign post (~2.1-2.9 s, frames 64-88)'
+- the car comes to rest on its side at the far kerb (~3 s onwards); a pedestrian on the near pavement is not involved
+heldout: false
+open_question: the sign post and its panel hide most of the car; a collision with another vehicle behind the post cannot
+  be ruled out.
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/001249, 180 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 1280x720 pillarboxed with a dark vignette;
+  'VOODOO POLICE' and vk.com captions; the crash is far from the camera.

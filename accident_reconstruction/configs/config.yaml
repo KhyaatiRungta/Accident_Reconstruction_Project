@@ -75,6 +75,21 @@ detection:
     slice_size: 640
     overlap: 0.2
     tile_upscale: 2.0              # each tile runs at slice_size x tile_upscale
+  fusion:                          # Phase 7 fix: one road user split over several weak boxes (tracking.fuse_detections)
+    enabled: true                  # adopted 2026-12-06: 70 dev boxes detected 48 -> 52, tracked 47 -> 49, UA-DETRAC same
+    duplicate_iou: 0.7             # boxes of different classes on the same object -> one box, combined confidence
+    rider_min_overlap: 0.4         # a person box this much on a two-wheeler box is its rider (raises the bike's conf)
+  recovery:                        # Phase 7 fix: persistent weak detections the tracker never started (recover_tracklets)
+    enabled: false                 # tested 2026-12-06: no gain over fusion, UA-DETRAC IDF1 -0.03/-0.04 -> off
+    conf_floor: 0.05               # weakest box considered
+    min_frames: 8                  # a chain must be seen in >= 8 frames ...
+    min_fill: 0.6                  # ... in >= 60% of the frames it spans ...
+    min_mean_conf: 0.10            # ... with mean confidence >= 0.10
+    max_gap_frames: 2
+    link_iou: 0.2                  # frame-to-frame link: IoU >= 0.2 or centre within 0.5 box heights
+    link_center_box_heights: 0.5
+    max_size_ratio: 1.5
+    covered_window_frames: 3       # a box the tracker covers within +-3 frames is not a new road user
 
 tracking:
   tracker: bytetrack.yaml          # primary tracker for fixed cameras (outputs written)
@@ -93,6 +108,10 @@ tracking:
     max_center_dist_box_heights: 1.5
     max_speed_box_heights_per_s: 4.0   # clamp on the extrapolated velocity
     max_box_height_ratio: 1.6          # joined tracklets must be of similar size
+    occlusion_max_gap_seconds: 0.0     # Phase 7 (off: tested at 1.5 s, no change on 70 dev boxes): longer gaps only if
+                                       # the predicted box was hidden
+    occlusion_min_cover: 0.5           #   behind another track (>= 50% of it inside that box) ...
+    occlusion_min_frames_frac: 0.7     #   ... in >= 70% of the gap frames
   link_suggestions:                # breaks merging refuses (rollover, fall, class change): reviewer confirms
     max_gap_seconds: 1.0
     max_overlap_seconds: 0.7

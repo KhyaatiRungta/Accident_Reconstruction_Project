@@ -249,3 +249,64 @@ def test_sliced_predict_maps_tile_boxes_and_drops_cut_ones():
     assert (300.0, 300.0, 320.0, 330.0) in boxes                 # tile at x0=0
     assert (812.0, 300.0, 832.0, 330.0) in boxes                 # tile at x0=512, mapped back
     assert all(b[2] != 640.0 for b in boxes)                     # the cut box at the inner border of tile 0 dropped
+
+
+# ------------------------------------------------------------------ Phase 7 fixes: split detections, recovery, occlusion
+NAMES = {0: "person", 1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
+
+
+def test_fuse_rider_raises_two_wheeler_confidence_and_keeps_person():
+    from accrecon.tracking import fuse_detections
+    xyxy = np.array([[100, 120, 140, 180], [105, 95, 135, 150]], float)   # motorcycle, rider on top of it
+    conf, cls = np.array([0.14, 0.14]), np.array([3.0, 0.0])
+    b, p, c = fuse_detections(xyxy, conf, cls, NAMES, {"enabled": True})
+    assert len(p) == 2 and abs(p[0] - (1 - 0.86 * 0.86)) < 1e-4 and abs(p[1] - 0.14) < 1e-6
+    # a pedestrian standing NEXT to the bike (centre outside it) is not a rider
+    xyxy2 = np.array([[100, 120, 140, 180], [150, 95, 180, 150]], float)
+    assert fuse_detections(xyxy2, conf, cls, NAMES, {"enabled": True})[1][0] == np.float32(0.14)
+
+
+def test_fuse_cross_class_duplicates_into_one_box():
+    from accrecon.tracking import fuse_detections
+    xyxy = np.array([[445, 444, 798, 657], [445, 445, 798, 657], [442, 445, 798, 656], [900, 100, 960, 140]], float)
+    conf, cls = np.array([0.19, 0.20, 0.22, 0.5]), np.array([2.0, 7.0, 5.0, 2.0])   # car / truck / bus, other car
+    b, p, c = fuse_detections(xyxy, conf, cls, NAMES, {"enabled": True})
+    assert len(p) == 2
+    assert abs(p[0] - (1 - 0.81 * 0.80 * 0.78)) < 1e-4 and NAMES[int(c[0])] == "bus"   # largest summed confidence
+    assert tuple(b[0]) == (442, 445, 798, 656)
+    # disabled: untouched
+    assert len(fuse_detections(xyxy, conf, cls, NAMES, {"enabled": False})[1]) == 4
+
+
+def _cand(f, x, conf=0.12, cls="motorcycle", y=100, w=20, h=40):
+    return {"frame_id": f, "timestamp_seconds": f / 30, "class": cls, "confidence": conf,
+            "bbox_xyxy": (x, y, x + w, y + h)}
+
+
+def test_recover_tracklets_keeps_persistent_weak_chain_only():
+    from accrecon.tracking import recover_tracklets
+    opts = {"enabled": True}
+    cands = {f: [_cand(f, 10 + 8 * f, cls="car" if f % 3 == 0 else "motorcycle")] for f in range(12) if f != 5}
+    cands[3].append(_cand(3, 400, conf=0.3))                     # a one-frame blip elsewhere
+    out = recover_tracklets(cands, {}, opts)
+    assert {r["raw_id"] for r in out} == {100000} and len(out) == 11 and all(r["recovered"] for r in out)
+    # boxes already tracked are not recovered twice
+    tracked = {f: [((10 + 8 * f, 100, 30 + 8 * f, 140), "motorcycle")] for f in range(12)}
+    assert recover_tracklets(cands, tracked, opts) == []
+    # too weak on average
+    weak = {f: [_cand(f, 10 + 8 * f, conf=0.06)] for f in range(12)}
+    assert recover_tracklets(weak, {}, opts) == []
+    assert recover_tracklets(cands, {}, {"enabled": False}) == []
+
+
+def test_merge_through_occlusion_needs_a_hiding_box():
+    cfg = load_config()
+    cfg.tracking["tracklet_merge"]["occlusion_max_gap_seconds"] = 1.5
+    a = _rows(1, range(0, 20), 0, 4)                 # moves right, lost at frame 19
+    b = _rows(2, range(45, 65), 0, 4)                # re-appears 1.0 s later on the same path
+    occluder = [{"frame_id": f, "timestamp_seconds": f / 25.0, "raw_id": 3, "class": "truck", "confidence": 0.9,
+                 "bbox_xyxy": (60, 60, 300, 160)} for f in range(0, 65)]   # big truck covering the path
+    root, log = merge_tracklets({1: a, 2: b, 3: occluder}, 25.0, cfg)
+    assert root[2] == 1 and log[0]["through_occlusion"] is True
+    root, log = merge_tracklets({1: a, 2: b}, 25.0, cfg)           # nothing hides it: 1 s gap is too long
+    assert root[2] == 2 and log == []

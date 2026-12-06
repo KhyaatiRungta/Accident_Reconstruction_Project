@@ -258,6 +258,66 @@ Several held-out labels note a camera that seems to pan or zoom (000323, 000331,
 before, the fixed-view rule is the Phase 0 vetting measurement: a clip it measures as moving is excluded and reported,
 not relabelled.
 
+**Phase 0 vetting of the new clips** (run on every clip; the 24 older rows are unchanged): two held-out clips are
+measured as moving and are therefore **excluded from held-out set 3 and reported**, as the rule fixed in advance says:
+cadp_000352 (p95 shift 3.78 px; its label already suspected a zoom) and uadetrac_MVI_40903 (3.13 px). Held-out set 3
+is now **14 CADP incident clips and 3 normal-traffic clips**. Their labels stay frozen and unchanged.
+
+### Development set for the re-tuning (2026-12-06)
+* **31 new CADP development clips** (the rest of the 50 that passed thumbnail screening) were judged on full frames:
+  4 were excluded by the same footage rules: 000607 (the colliding road users can't be identified: motion blur and
+  dust), 000697 (no collision visible), 000913 (two cameras: the first frames have another date stamp) and 001343
+  (green arrows drawn on the first frames). Recorded in `data/clip_selection_2026-12-06.tsv`.
+* **27 labels** were drafted from full-frame contact sheets and zoomed crops with a pixel grid, in the same format as
+  the held-out labels (type, interval, event order, each road user fixed by a box in one frame), **before any
+  pipeline stage ran on them**. The owner chose not to review them individually; `confidence` and `open_question`
+  mark the uncertain ones (low: 000561, 000879, 001096, 001249).
+* **4 UA-DETRAC development sequences** (MVI_39401, 40701, 40864, 40892), normal traffic, checked on contact sheets.
+* Vetting measures 8 of the new development clips as moving (000042, 000051, 000136, 000760, 000858 (a fade to
+  black), 001304, 001372, and UA-DETRAC 39401, 40701, 40892; large buses filling the view may inflate the measurement
+  on the UA-DETRAC sequences). They stay in development with `fixed_camera = False` (Phase 2 then uses BoT-SORT); the
+  re-tuning reports fixed-camera clips separately, because every held-out clip is a fixed camera.
+
+### Boxing and tracking fixes for two-wheelers and occluded road users (owner request, 2026-12-06)
+**Diagnosis** (read from the raw detector output at the labelled frames of the development misses, confidence
+>= 0.03): the struck road user is usually *seen*, but split over several weak boxes. One motorcycle appears as
+"car 0.11", "motorcycle 0.08" and its rider "person 0.05" in the same frame (000157); the speeding minivan in 000327 as
+"car 0.19", "truck 0.20" and "bus 0.22" on the same box. Each box is below its threshold and below ByteTrack's
+track-start threshold (0.25), so no track ever starts. Occluded road users (000222, 000106) are lost while hidden.
+
+**Three changes, each switchable in `configs/config.yaml`, measured on development data only.**
+`scripts/exp_detection.py` now scores only development labels (held-out labels are never read) and replays cached
+detector output, so the settings are compared on identical detections. Scoring: the **70 frozen or drafted participant
+boxes of 36 development clips**, i.e. is the labelled road user detected (box above its class threshold, IoU >= 0.3)
+and tracked in its labelled frame, plus continuity (share of the 31 frames around it in which that same track
+exists); and the UA-DETRAC ground truth (2 sequences) for false tracks and identity switches.
+
+| Setting | Detected (of 70) | Tracked (of 70) | Continuity | UA-DETRAC recall / IDF1 | Kept? |
+|---|---|---|---|---|---|
+| unchanged pipeline | 48 | 47 | 0.54 | 0.63, 0.87 / 0.69, 0.78 | |
+| **split-box and rider fusion** (`detection.fusion`) | **52** | **49** | **0.58** | 0.63, 0.88 / 0.69, 0.78 | **yes** |
+| + weak-track recovery (`detection.recovery`) | 51 | 49 | 0.58 | 0.64, 0.88 / 0.66, 0.74 | no |
+| recovery alone | 48 | 50 | 0.56 | 0.63, 0.87 / 0.67, 0.74 | no |
+| occlusion-aware tracklet join (`tracklet_merge.occlusion_max_gap_seconds` 1.5) | 48 | 47 | 0.54 | unchanged | no (no effect) |
+| fusion + ByteTrack thresholds 0.15 | 52 | 50 | 0.57 | 0.63, 0.88 / 0.70, 0.79 | no (+1 is noise) |
+| fusion + ByteTrack thresholds 0.20, or track buffer 60 frames | 52 | 49 | 0.57-0.58 | unchanged | no |
+
+* **Fusion (kept)** (`tracking.fuse_detections`): a person box lying on a two-wheeler is its rider and raises the
+  two-wheeler's confidence (1 - (1 - p_bike)(1 - p_person)); boxes of *different* classes on the same object
+  (IoU >= 0.7) become one box with the combined confidence and the majority class. It recovers e.g. the motorcyclist
+  in 000051 and both motorcycles in 000561, and costs nothing on normal traffic. One road user is lost by it (the
+  pickup in 000106: changing a few boxes elsewhere in the frame changes ByteTrack's associations).
+* **Weak-track recovery (off)** (`tracking.recover_tracklets`): persistent chains of weak detections become tracks. It
+  tracks a few more labelled road users, but creates hundreds of extra short tracks in normal traffic (IDF1 down
+  0.03-0.04) and adds nothing once fusion is on.
+* **Occlusion-aware join (off)**: a gap of up to 1.5 s is bridged only if the lost track's predicted box was hidden
+  behind another track. It made no joins that changed any score: in this data the hidden road user is usually not
+  re-detected when it re-appears either (000222: the orange truck overturns in dust behind the white one).
+* **What remains:** of the 18 labelled road users still not detected, most are motion-blurred (000212), low-resolution
+  (000042, 320x180), or a two-wheeler the detector calls something else (000297: "car 0.29"). These are detector
+  limits. Fusion is a change to Phase 2, so the Phase 3 rules are re-tuned on top of it, together with the yolo11x
+  comparison on the GPU server.
+
 ## Results (full tables in [`PHASE_7_METRICS.md`](PHASE_7_METRICS.md))
 **End to end** (development: 14 scored clips, including the 3 clips moved from held-out; held-out: the 6 fresh
 clips and the 2 normal-traffic clips):

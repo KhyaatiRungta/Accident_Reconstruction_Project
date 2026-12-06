@@ -1,0 +1,20 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_000221
+status: draft
+drafted_by: assistant
+incident_type: single_vehicle
+interval: [5.4, 6.6]
+confidence: high
+participant_boxes:
+- role: loaded dump truck turning left across the junction
+  frame: 156
+  box: [865, 108, 1207, 255]
+event_order:
+- a loaded dump truck comes in from the right and turns left across the junction (4.5-5.3 s)
+- 'loss of control: the truck tips onto its side during the turn (~5.5-5.9 s, frames 166-176) and spills its load'
+- the truck lies on its side with the earth spread across the junction (~6.5 s onwards); a white car stops before the spill
+heldout: false
+open_question: none of the other vehicles appear to be touched; the white car stops just short of the spilled load.
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/000221, 395 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 1280x720; recorder caption on the top line.

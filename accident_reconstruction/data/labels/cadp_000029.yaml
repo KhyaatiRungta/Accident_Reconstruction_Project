@@ -1,0 +1,25 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 320x180); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_000029
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval: [1.55, 2.1]
+confidence: medium
+participant_boxes:
+- role: dark sedan in the far lane beyond the parked cars
+  frame: 40
+  box: [115, 58, 177, 76]
+- role: dark car arriving fast from the left that strikes it
+  frame: 50
+  box: [92, 62, 150, 84]
+event_order:
+- a FedEx van turns through the junction in the background; a dark sedan waits in the far lane (0-1.5 s)
+- 'contact: a dark car arriving fast from the left strikes the sedan (~1.6-1.75 s, frames 48-52)'
+- the striking car tumbles and debris spreads across the junction (~1.8-3 s); vehicles come to rest at the right
+heldout: false
+open_question: the near dark SUV hides the lower half of both cars and the footage is 320x180, so the boxes and the contact
+  frame are approximate (about +-0.1 s).
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/000029, 189 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. low resolution (320x180); 'ELP MICA 01' caption
+  and kemalist2008 watermark; the near parked cars are not involved.

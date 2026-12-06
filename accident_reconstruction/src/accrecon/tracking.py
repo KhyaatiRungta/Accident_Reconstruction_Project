@@ -116,12 +116,178 @@ def sliced_predict(model, img, full_sz: int, conf: float, classes: list[int], de
     return xyxy[keep], cf[keep], cl[keep]
 
 
+# ------------------------------------------------------------------ fusion of split detections (Phase 7 fix)
+TWO_WHEELERS = ("bicycle", "motorcycle")
+VEHICLE_LIKE = ("car", "bus", "truck", "bicycle", "motorcycle")
+
+
+def _inter(a, b) -> float:
+    return max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+
+
+def _area(a) -> float:
+    return max(a[2] - a[0], 0.0) * max(a[3] - a[1], 0.0)
+
+
+def fuse_detections(xyxy: np.ndarray, conf: np.ndarray, cls: np.ndarray, names: dict, opts: dict):
+    """Combine the pieces of evidence the detector splits over several boxes of ONE road user.
+
+    Measured on the development misses (Phase 7): a small or partly hidden road user is often seen as several weak
+    boxes, e.g. one motorcycle as 'car 0.11', 'motorcycle 0.08' and its rider 'person 0.05' in the same frame. None
+    passes a threshold, so no track ever starts. Two steps, both class-blind about the scene:
+    1. rider: a person box lying mostly on a two-wheeler box (centre above the bike's, inside its width) is its rider;
+       the two-wheeler's confidence becomes 1 - (1 - p_bike)(1 - p_person). The person box is kept unchanged.
+    2. duplicates: vehicle / two-wheeler boxes of DIFFERENT classes with IoU >= duplicate_iou are one object; they
+       become one box (the most confident one's coordinates), confidence = 1 - prod(1 - best p of each class), class =
+       the class with the largest summed confidence. Same-class duplicates were already removed by YOLO's NMS.
+    Combined confidences can only rise, so this adds boxes; it never moves or removes a road user."""
+    if not opts.get("enabled", False) or len(conf) == 0:
+        return xyxy, conf, cls
+    xyxy, conf, cls = xyxy.astype(np.float32).copy(), conf.astype(np.float32).copy(), cls.copy()
+    lab = [names[int(c)] for c in cls]
+    min_ov = float(opts.get("rider_min_overlap", 0.4))
+    pairs = []
+    for i, li in enumerate(lab):
+        if li not in TWO_WHEELERS:
+            continue
+        b = xyxy[i]
+        for j, lj in enumerate(lab):
+            if lj != "person":
+                continue
+            p = xyxy[j]
+            ov = _inter(p, b) / max(_area(p), 1e-6)
+            cx = (p[0] + p[2]) / 2
+            if ov >= min_ov and b[0] <= cx <= b[2] and (p[1] + p[3]) / 2 <= (b[1] + b[3]) / 2:
+                pairs.append((ov, i, j))
+    used_b, used_p = set(), set()
+    for ov, i, j in sorted(pairs, reverse=True):
+        if i in used_b or j in used_p:
+            continue
+        used_b.add(i), used_p.add(j)
+        conf[i] = 1 - (1 - conf[i]) * (1 - conf[j])
+    dup = float(opts.get("duplicate_iou", 0.7))
+    idx = [k for k, lk in enumerate(lab) if lk in VEHICLE_LIKE]
+    parent = {k: k for k in idx}
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+    for a_ in range(len(idx)):
+        for b_ in range(a_ + 1, len(idx)):
+            i, j = idx[a_], idx[b_]
+            if lab[i] != lab[j]:
+                inter = _inter(xyxy[i], xyxy[j])
+                if inter / max(_area(xyxy[i]) + _area(xyxy[j]) - inter, 1e-6) >= dup:
+                    parent[find(i)] = find(j)
+    groups = defaultdict(list)
+    for k in idx:
+        groups[find(k)].append(k)
+    drop = set()
+    for g in groups.values():
+        if len(g) < 2:
+            continue
+        best_by_cls, sum_by_cls = defaultdict(float), defaultdict(float)
+        for k in g:
+            best_by_cls[lab[k]] = max(best_by_cls[lab[k]], float(conf[k]))
+            sum_by_cls[lab[k]] += float(conf[k])
+        keep = max(g, key=lambda k: conf[k])
+        top = max(sum_by_cls, key=sum_by_cls.get)
+        conf[keep] = 1 - float(np.prod([1 - p for p in best_by_cls.values()]))
+        cls[keep] = next(int(c) for c in cls[[k for k in g if lab[k] == top]])
+        drop.update(k for k in g if k != keep)
+    keep_mask = np.array([k not in drop for k in range(len(conf))], bool)
+    return xyxy[keep_mask], np.minimum(conf[keep_mask], 1.0), cls[keep_mask]
+
+
+# ------------------------------------------------------------------ low-confidence tracklet recovery (Phase 7 fix)
+def recover_tracklets(cands: dict[int, list[dict]], tracked: dict[int, list[tuple]], opts: dict,
+                      start_id: int = 100000) -> list[dict]:
+    """Road users the tracker never started: chains of weak detections that persist over time.
+
+    ByteTrack only STARTS a track from a box >= new_track_thresh (0.25). A small two-wheeler or a partly hidden
+    vehicle can be seen in frame after frame at 0.05-0.2 and never get a track. Here every detection >= conf_floor
+    that is not already covered by a tracker box (IoU >= 0.3, or a same-category box mostly inside one: a fragment)
+    within +-covered_window_frames, is chained frame to frame (IoU >= link_iou or centre within
+    link_center_box_heights x box height, similar size, gaps of up to max_gap_frames). A chain becomes a track only if it is long (>= min_frames), dense (detected in
+    >= min_fill of its frames) and its mean confidence >= min_mean_conf: persistence replaces single-frame
+    confidence. Vehicle and two-wheeler boxes may chain together (the detector flips small bikes between 'car' and
+    'motorcycle'); the class is then the confidence-weighted majority. Rows are marked recovered=True."""
+    if not opts.get("enabled", False):
+        return []
+    floor = float(opts.get("conf_floor", 0.05))
+    min_frames, min_fill = int(opts.get("min_frames", 8)), float(opts.get("min_fill", 0.6))
+    min_mean, max_gap = float(opts.get("min_mean_conf", 0.10)), int(opts.get("max_gap_frames", 2))
+    link_iou, link_c = float(opts.get("link_iou", 0.2)), float(opts.get("link_center_box_heights", 0.5))
+    size_ratio = float(opts.get("max_size_ratio", 1.5))
+
+    def compatible(c1, c2):
+        a, b = CATEGORY[c1], CATEGORY[c2]
+        return a == b or {a, b} == {"vehicle", "two_wheeler"}
+
+    near = int(opts.get("covered_window_frames", 3))
+
+    def covered(d, fid):
+        # a box the tracker covers in this frame OR a nearby one (the tracker drops a track for a few frames before it
+        # re-finds it; those detections are the same road user, not a new one)
+        for tb, tcls in (x for f in range(fid - near, fid + near + 1) for x in tracked.get(f, [])):
+            inter = _inter(d["bbox_xyxy"], tb)
+            if inter / max(_area(d["bbox_xyxy"]) + _area(tb) - inter, 1e-6) >= 0.3:
+                return True
+            if CATEGORY[tcls] == CATEGORY[d["class"]] and inter / max(_area(d["bbox_xyxy"]), 1e-6) >= 0.8:
+                return True
+        return False
+    active, done = [], []
+    for fid in sorted(cands):
+        dets = [d for d in cands[fid] if d["confidence"] >= floor and not covered(d, fid)]
+        still = []
+        for t in active:
+            (still if fid - t[-1]["frame_id"] <= max_gap + 1 else done).append(t)
+        active = still
+        pairs = []
+        for ti, t in enumerate(active):
+            lb = t[-1]["bbox_xyxy"]
+            h = max(lb[3] - lb[1], 1.0)
+            for di, d in enumerate(dets):
+                b = d["bbox_xyxy"]
+                if not compatible(t[-1]["class"], d["class"]):
+                    continue
+                hb = max(b[3] - b[1], 1.0)
+                if max(h, hb) / min(h, hb) > size_ratio:
+                    continue
+                inter = _inter(lb, b)
+                io = inter / max(_area(lb) + _area(b) - inter, 1e-6)
+                dist = float(np.hypot((lb[0] + lb[2] - b[0] - b[2]) / 2, (lb[1] + lb[3] - b[1] - b[3]) / 2))
+                if io >= link_iou or dist <= link_c * h:
+                    pairs.append((dist / h - io, ti, di))
+        ut, ud = set(), set()
+        for _, ti, di in sorted(pairs):
+            if ti in ut or di in ud:
+                continue
+            ut.add(ti), ud.add(di)
+            active[ti].append(dets[di])
+        active += [[d] for di, d in enumerate(dets) if di not in ud]
+    done += active
+    out, k = [], 0
+    for t in done:
+        span = t[-1]["frame_id"] - t[0]["frame_id"] + 1
+        if len(t) < min_frames or len(t) / span < min_fill or np.mean([d["confidence"] for d in t]) < min_mean:
+            continue
+        for d in t:
+            out.append({**d, "raw_id": start_id + k, "recovered": True})
+        k += 1
+    return out
+
+
 # ------------------------------------------------------------------ pass: detect + track
 def detect_and_track(video: str | Path, cfg: PipelineConfig, tracker_names: list[str],
                      progress: Callable[[int, int], None] | None = None, model=None):
     """Returns (detection_frames, {tracker_name: raw rows}, frame_size).
 
-    detection_frames apply the per-class thresholds (the record of what YOLO saw).
+    detection_frames apply the per-class thresholds (the record of what YOLO saw, after fuse_detections when
+    detection.fusion is enabled). With detection.recovery enabled, recover_tracklets adds rows for persistent weak
+    detections the tracker never started (marked recovered=True).
     Trackers receive every box above tracker_conf_floor, so ByteTrack's low-score second
     association can keep tracks alive through partial occlusion (e.g. at impact)."""
     from ultralytics import YOLO
@@ -141,15 +307,28 @@ def detect_and_track(video: str | Path, cfg: PipelineConfig, tracker_names: list
     extra = d.model_extra or {}
     upscale = float(extra.get("upscale", 1.0))
     sahi = extra.get("sahi") or {}
+    fusion = extra.get("fusion") or {}
+    recovery = extra.get("recovery") or {}
+    rec_on = bool(recovery.get("enabled", False))
+    pred_floor = min(floor, float(recovery.get("conf_floor", floor))) if rec_on else floor
+    cands = {}
     for fid, ts, img in iter_frames(video):
         size = img.shape[1], img.shape[0]
         if sz is None:
             sz = inference_size(size, d.imgsz, upscale)
         if sahi.get("enabled", False):
-            xyxy, conf, cls = sliced_predict(model, img, sz, floor, wanted, d.device, int(sahi.get("slice_size", 640)),
-                                             float(sahi.get("overlap", 0.2)), float(sahi.get("tile_upscale", 2.0)))
+            xyxy, conf, cls = sliced_predict(model, img, sz, pred_floor, wanted, d.device,
+                                             int(sahi.get("slice_size", 640)), float(sahi.get("overlap", 0.2)),
+                                             float(sahi.get("tile_upscale", 2.0)))
         else:
-            xyxy, conf, cls = _predict(model, img, sz, floor, wanted, d.device)
+            xyxy, conf, cls = _predict(model, img, sz, pred_floor, wanted, d.device)
+        xyxy, conf, cls = fuse_detections(xyxy, conf, cls, names, fusion)
+        if rec_on:
+            cands[fid] = [{"frame_id": fid, "timestamp_seconds": round(ts, 6), "class": names[int(c)],
+                           "confidence": float(p), "bbox_xyxy": tuple(float(v) for v in b)}
+                          for b, p, c in zip(xyxy, conf, cls)]
+        hi = conf >= floor
+        xyxy, conf, cls = xyxy[hi], conf[hi], cls[hi]
         dets = [Detection(**{"class": names[int(c)], "confidence": round(float(p), 4),
                              "bbox_xyxy": tuple(round(float(v), 1) for v in b)})
                 for b, p, c in zip(xyxy, conf, cls) if p >= class_conf.get(names[int(c)], 1.0)]
@@ -164,6 +343,12 @@ def detect_and_track(video: str | Path, cfg: PipelineConfig, tracker_names: list
                                "bbox_xyxy": (float(x1), float(y1), float(x2), float(y2))})
         if progress:
             progress(fid + 1, total)
+    if rec_on:
+        for n in tracker_names:
+            tracked = defaultdict(list)
+            for r in raw[n]:
+                tracked[r["frame_id"]].append((r["bbox_xyxy"], r["class"]))
+            raw[n] += recover_tracklets(cands, tracked, recovery)
     return frames, raw, size, sz
 
 
@@ -189,13 +374,25 @@ def merge_tracklets(groups: dict[int, list[dict]], fps: float, cfg: PipelineConf
 
     Same category only; gap <= max_gap_seconds; distance between the start of the new tracklet and the
     constant-velocity prediction of the old one <= k * box height. Greedy by cost; each track joins at most
-    one successor and one predecessor. Returns ({raw_id: root_raw_id}, merge log)."""
+    one successor and one predecessor. Returns ({raw_id: root_raw_id}, merge log).
+
+    Occlusion (Phase 7 fix): a road user that passes behind another one is lost for longer than max_gap_seconds.
+    A longer gap, up to occlusion_max_gap_seconds, is accepted only if the lost track's predicted box was hidden:
+    at least occlusion_min_cover of it lies inside another track's box in >= occlusion_min_frames_frac of the gap
+    frames. The same distance and size tests apply, so an occluder never hands its ID to a different road user."""
     m = cfg.tracking.get("tracklet_merge", {})
     if not m.get("enabled", True):
         return {k: k for k in groups}, []
     max_gap, k_h = float(m.get("max_gap_seconds", 0.6)), float(m.get("max_center_dist_box_heights", 1.5))
     max_speed = float(m.get("max_speed_box_heights_per_s", 4.0))
     size_ratio = float(m.get("max_box_height_ratio", 1.6))
+    occ_gap = float(m.get("occlusion_max_gap_seconds", 0.0))
+    occ_cover, occ_frac = float(m.get("occlusion_min_cover", 0.5)), float(m.get("occlusion_min_frames_frac", 0.7))
+    boxes_at = defaultdict(list)
+    if occ_gap > max_gap:
+        for tid, rows in groups.items():
+            for r in rows:
+                boxes_at[r["frame_id"]].append((tid, r["bbox_xyxy"]))
     info = {}
     for tid, rows in groups.items():
         c = np.array([[(r["bbox_xyxy"][0] + r["bbox_xyxy"][2]) / 2, (r["bbox_xyxy"][1] + r["bbox_xyxy"][3]) / 2]
@@ -211,13 +408,31 @@ def merge_tracklets(groups: dict[int, list[dict]], fps: float, cfg: PipelineConf
         sp = float(np.linalg.norm(v))
         if sp > max_speed * h:
             v = v * (max_speed * h / sp)
+        w = np.mean([r["bbox_xyxy"][2] - r["bbox_xyxy"][0] for r in rows[tail]])
         info[tid] = {"cat": CATEGORY[_majority_class(rows)], "t0": t[0], "t1": t[-1], "c0": c[0], "c1": c[-1],
-                     "v": v, "h": h, "f0": rows[0]["frame_id"], "f1": rows[-1]["frame_id"]}
+                     "v": v, "h": h, "w": w, "f0": rows[0]["frame_id"], "f1": rows[-1]["frame_id"]}
+
+    def hidden(a, b) -> bool:
+        """Was a's predicted box behind another track during the gap before b starts?"""
+        ia, gap_frames = info[a], range(info[a]["f1"] + 1, info[b]["f0"])
+        if not len(gap_frames):
+            return False
+        hits = 0
+        for f in gap_frames:
+            cx, cy = ia["c1"] + ia["v"] * ((f - ia["f1"]) / max(fps, 1e-6))
+            pb = (cx - ia["w"] / 2, cy - ia["h"] / 2, cx + ia["w"] / 2, cy + ia["h"] / 2)
+            cov = max((_inter(pb, ob) / max(_area(pb), 1e-6) for o, ob in boxes_at.get(f, []) if o not in (a, b)),
+                      default=0.0)
+            hits += cov >= occ_cover
+        return hits >= occ_frac * len(gap_frames)
     cands = []
     for a, ia in info.items():
         for b, ib in info.items():
             gap = ib["t0"] - ia["t1"]
-            if a == b or ia["cat"] != ib["cat"] or ib["f0"] <= ia["f1"] or gap > max_gap:
+            if a == b or ia["cat"] != ib["cat"] or ib["f0"] <= ia["f1"] or gap > max(max_gap, occ_gap):
+                continue
+            occluded = gap > max_gap
+            if occluded and not hidden(a, b):
                 continue
             hb = np.mean([r["bbox_xyxy"][3] - r["bbox_xyxy"][1] for r in groups[b][:6]])
             if max(hb, ia["h"]) / max(min(hb, ia["h"]), 1.0) > size_ratio:
@@ -225,15 +440,16 @@ def merge_tracklets(groups: dict[int, list[dict]], fps: float, cfg: PipelineConf
             pred = ia["c1"] + ia["v"] * gap
             dist = float(np.linalg.norm(ib["c0"] - pred))
             if dist <= k_h * max(ia["h"], 1.0):
-                cands.append((dist / max(ia["h"], 1.0) + gap, a, b, gap, dist))
+                cands.append((dist / max(ia["h"], 1.0) + gap, a, b, gap, dist, occluded))
     cands.sort()
     succ, pred_of, log = {}, {}, []
-    for cost, a, b, gap, dist in cands:
+    for cost, a, b, gap, dist, occluded in cands:
         if a in succ or b in pred_of:
             continue
         succ[a], pred_of[b] = b, a
         log.append({"from_raw_id": int(b), "into_raw_id": int(a), "gap_s": round(gap, 3),
-                    "dist_px": round(dist, 1), "dist_box_heights": round(dist / max(info[a]["h"], 1.0), 2)})
+                    "dist_px": round(dist, 1), "dist_box_heights": round(dist / max(info[a]["h"], 1.0), 2),
+                    "through_occlusion": bool(occluded)})
     root = {}
     for tid in groups:
         r = tid
@@ -288,6 +504,7 @@ def build_tracks(raw_rows: list[dict], fps: float, frame_size: tuple[int, int], 
             "coverage": round(len(rows) / (f1 - f0 + 1), 3),
             "mean_conf": round(float(np.mean([r["confidence"] for r in rows])), 3),
             "raw_ids": sorted({r["raw_id"] for r in rows}),
+            "recovered_frames": sum(bool(r.get("recovered")) for r in rows),
             "starts_at_edge_or_clip_start": bool(at_edge(rows[0]["bbox_xyxy"]) or f0 == 0),
             "ends_at_edge_or_clip_end": bool(at_edge(rows[-1]["bbox_xyxy"]) or f1 >= n_frames - 1),
         })

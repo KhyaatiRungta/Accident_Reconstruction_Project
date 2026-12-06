@@ -1,0 +1,23 @@
+# Track IDs are unknown before Phase 2 runs: the road users are fixed by their box in one frame (original pixels,
+# 1280x720); scripts/map_participants.py turns each box into the Phase 2 track ID with the highest IoU in that frame.
+clip_id: cadp_001113
+status: draft
+drafted_by: assistant
+incident_type: vehicle_vehicle
+interval: [3.75, 4.35]
+confidence: high
+participant_boxes:
+- role: yellow taxi coming down the street from the top
+  frame: 100
+  box: [430, 140, 485, 200]
+- role: dark sedan driving left across the junction
+  frame: 100
+  box: [698, 190, 802, 255]
+event_order:
+- a dark sedan drives left across the wet junction; a yellow taxi comes down the street from the top (2.5-3.8 s)
+- 'contact: the taxi strikes the sedan''s right side (~3.85-4.0 s, frames 116-120)'
+- the two slide together towards the lower left and separate (~4.2-5.5 s); the taxi stops at the left kerb
+heldout: false
+drafted_note: Phase 7 development clip for the Phase 3 re-tuning (CADP extracted_frames/001113, 229 frames, fps ASSUMED
+  30), labelled from the original frames before any pipeline stage ran on it. 1280x720 pillarboxed screen capture ('www.Bandicam.com'
+  and a PRESET caption), rain.
