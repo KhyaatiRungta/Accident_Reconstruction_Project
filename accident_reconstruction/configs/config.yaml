@@ -120,14 +120,15 @@ tracking:
 
 incident:
   # Phase 3 (src/accrecon/candidates.py). Image space only: speeds in box-heights/s, never m or km/h.
-  # Thresholds were tuned on the 12 development clips (docs/PHASE_3_REPORT.md): not validated on held-out data.
+  # Thresholds were tuned on the 12 development clips (docs/PHASE_3_REPORT.md); three were re-tuned in Phase 7 on 53
+  # development clips with leave-one-clip-out scoring (scripts/tune_phase3.py, docs/PHASE_7_REPORT.md).
   types: [vehicle_vehicle, vehicle_vru, vehicle_object, single_vehicle, no_incident]
   build_order: [vehicle_vehicle, vehicle_vru, vehicle_object, single_vehicle]
   kinematics:
     smooth_frames: 5                 # centred moving average of the box centre
     speed_span_seconds: 0.2          # central-difference span for velocity
     window_seconds: 0.5              # before / after windows for every state-change test
-    min_moving_speed_hps: 0.6        # "moving" = at least 0.6 box heights per second
+    min_moving_speed_hps: 0.4        # "moving" = at least 0.4 box heights per second (Phase 7 re-tune; was 0.6)
     stop_speed_hps: 0.3              # "stopped / down" afterwards
     post_start_seconds: 0.4          # stays_down looks at t+0.4 .. t+2.0 s
     post_end_seconds: 2.0
@@ -137,7 +138,7 @@ incident:
     edge_margin_px: 3                # boxes within max(3 px, 1.5% of frame) of the border are truncated
     edge_margin_frac: 0.015
     min_person_height_frac: 0.06     # person / rider pivots smaller than 6% of frame height are ignored
-    min_closing_speed_hps: 0.3       # contact only if the two close in on each other
+    min_closing_speed_hps: 0.15      # contact only if the two close in on each other (Phase 7 re-tune; was 0.3)
     closing_lookback_seconds: 0.3
   candidate:
     pad_seconds: 0.3                 # window = evidence span +/- pad, at most max_window_seconds
@@ -150,7 +151,7 @@ incident:
       min_iou: 0.05
       decel_ratio: 0.5               # abrupt_deceleration: median speed after <= 0.5 x before
       direction_change_deg: 30
-      max_ground_offset_box_heights: 0.35   # box bottoms this far apart = different depth = occlusion
+      max_ground_offset_box_heights: 0.5    # box bottoms this far apart = different depth = occlusion (Phase 7: was 0.35)
       min_evidence: 3                # contact + own change + partner reaction required
       min_partner_age_seconds: 0.5   # a box appearing next to a vehicle < 0.5 s before 'contact' is a fragment
     vehicle_vru:

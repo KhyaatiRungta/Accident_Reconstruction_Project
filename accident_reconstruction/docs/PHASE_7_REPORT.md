@@ -318,6 +318,50 @@ exists); and the UA-DETRAC ground truth (2 sequences) for false tracks and ident
   limits. Fusion is a change to Phase 2, so the Phase 3 rules are re-tuned on top of it, together with the yolo11x
   comparison on the GPU server.
 
+### GPU run, Phase 3 re-tuning and held-out set 3 (2026-12-06)
+
+**GPU run.** Phases 1–3 ran on the GPU server on all 74 clips with box fusion on, once with yolo11s and once with yolo11x. Only the development split was scored. Phase 3 with the earlier rules found 18/43 development incident clips with yolo11s and 12/43 with yolo11x, so **yolo11s stays**.
+
+**Re-tuning** (`scripts/tune_phase3.py`). 1,024 combinations of 10 Phase 3 thresholds were scored on the 53 scored development clips (43 incident, 10 no-incident; 40 fixed-camera), reusing the yolo11s Phase 1–2 outputs. Leave-one-clip-out (LOCO) estimates the value on unseen clips: each clip is scored with the setting picked on the other 52.
+
+| Development, 53 clips | Incidents found | No-incident clips flagged | Top-1 | Windows that hit |
+|---|---|---|---|---|
+| Earlier thresholds | 18/43 | 5/10 | 15/43 | 0.51 |
+| **Adopted (A)**, picked on all clips | 24/43 | 5/10 | 21/43 | 0.52 |
+| Adopted (A), LOCO estimate | 24/43 | 7/10 | 21/43 | 0.50 |
+| High-recall option (B), not adopted | 35/43 | 10/10 | 28/43 | 0.28 |
+
+Fixed-camera clips only (A): 19/35 found, 3/5 flagged.
+* **Adopted (owner's choice): option A.** It loosens three thresholds: vehicle–vehicle `max_ground_offset_box_heights` 0.35 → 0.5, `min_closing_speed_hps` 0.3 → 0.15, `min_moving_speed_hps` 0.6 → 0.4.
+* **Not adopted: option B**, the setting with the highest F1. It flags every no-incident clip, so it does no better than "flag everything".
+* **What thresholds cannot fix:**
+  * The same 5 development no-incident clips are flagged under all 1,024 settings: the Chiang Mai intersection clip and UA-DETRAC 39361, 40701, 40773 and 40864.
+  * Settings that find more incidents only add false alarms.
+  * So whole-clip incident vs no-incident discrimination stays near chance (balanced accuracy ≤ 0.53).
+* **Regression test:** UA-DETRAC 39361 is now an expected failure in `tests/test_phase3_regression.py`, with this reason given.
+
+**Held-out set 3, run once with A** (17 clips frozen before any run: 14 CADP incident clips and 3 UA-DETRAC no-incident clips; the 2 clips excluded at vetting are not scored):
+
+| Held-out set 3 | Result |
+|---|---|
+| Incident clips found | **5/14** (000000, 000323, 000331, 000977, 001117) |
+| Correct type on found clips | 5/5 |
+| Top-1 window correct | 4/14 |
+| No-incident clips flagged | 2/3 (UA-DETRAC 39311, 40855) |
+| Windows that hit | 6/16 |
+
+Missed:
+* vehicle–vehicle 000314, 001207, 001266;
+* vehicle–VRU 000204, 000267, 000391, 001309;
+* single vehicle 000301, 001368.
+
+**Reading.**
+* **Gains:** held-out recall rose from 1/6 on the previous fresh set to 5/14, and every found incident got the correct type.
+* **Below the development estimate:** 5/14 = 36%, against the LOCO estimate of 56%. New CADP footage is harder than the development clips.
+* **False alarms on normal traffic remain the main weakness** (2/3 here, 5/10 in development).
+* **Next fix:** a rule that a contact must change a road user's motion, or a VLM check of the window. More threshold tuning will not help.
+* **Phases 4–6 were not re-run on held-out set 3**, so these are Phase 3 (candidate) numbers only.
+
 ## Results (full tables in [`PHASE_7_METRICS.md`](PHASE_7_METRICS.md))
 **End to end** (development: 14 scored clips, including the 3 clips moved from held-out; held-out: the 6 fresh
 clips and the 2 normal-traffic clips):

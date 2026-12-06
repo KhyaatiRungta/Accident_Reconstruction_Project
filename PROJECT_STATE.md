@@ -1,6 +1,6 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-06 (Phase 7: development set labelled; two-wheeler box fusion adopted in Phase 2)
+**Last updated:** 2026-12-06 (Phase 7: Phase 3 re-tuned with leave-one-clip-out scoring; held-out set 3 run once)
 **One-line status:** All phases (0–7) are done.
 * Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
 * Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
@@ -17,7 +17,12 @@
 * **More data and re-tuning** (owner chose this, 2026-12-06): 250 more CADP folders judged by footage; **held-out set 3 (15 CADP + 4 UA-DETRAC) labelled and frozen before any run**; the 8 clips held out before moved to development. Phase 0 vetting measured 2 held-out clips as moving (000352, UA-DETRAC 40903): excluded, so held-out set 3 is **14 CADP + 3 UA-DETRAC**. **27 new CADP development clips labelled** (4 more excluded by the footage rules) plus 4 UA-DETRAC.
 * **Boxing and tracking fixes** (owner request): a road user split over several weak boxes (rider + bike, or one object as car/truck/bus) is now fused into one box (`detection.fusion`, **on**): on 70 development boxes, detected 48 → 52, tracked 47 → 49, normal traffic unchanged. Weak-track recovery and an occlusion-aware tracklet join were built and tested but stay **off** (no gain, or worse identity scores). The remaining misses are detector limits (blur, low resolution, misclassified two-wheelers).
 
-**Next: run Phases 1–2 on the GPU (yolo11s and yolo11x, both with fusion; needs this commit on the server), re-tune Phase 3 with leave-one-clip-out scoring, then run held-out set 3 once.**
+* **GPU run, all 74 clips, fusion on** (development split only scored; held-out set 3 not looked at): Phase 3 with the current rules finds **yolo11s 18/43** development incident clips (5 false alarms on 10 no-incident clips) vs **yolo11x 12/43** (3 false alarms). The larger detector is again worse end to end, so **yolo11s stays**.
+
+* **Phase 3 re-tuned** (`scripts/tune_phase3.py`, 1,024 settings, leave-one-clip-out): the owner chose the moderate option A (3 thresholds loosened). Development: 24/43 found (was 18/43), 5/10 no-incident clips flagged (unchanged; LOCO estimate 24/43 and 7/10). No setting removes the false alarms on normal traffic.
+* **Held-out set 3, run once with A:** **5/14 incident clips found, all with the correct type** (top-1 4/14); 2/3 no-incident clips flagged. Phase 3 only; Phases 4–6 were not re-run on it.
+
+**Next: submission. After it: a rule or VLM check against false alarms on normal traffic; Phases 4–6 on held-out set 3.**
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -141,7 +146,7 @@ Observations, interpretations and uncertainty are kept separate. **Never** claim
 1. **Candidate recall on new footage** (fresh held-out 1/6; most important gap). Tried: GPU detection with larger models, upscaling and tiling. They detect more objects but make the pipeline worse with the current rules (Phase 7 report, *Detection on the GPU server*). Options:
    * (a) more development clips (masking now takes minutes on the GPU), then re-tune Phase 3 for yolo11x;
    * (b) a VLM screening fallback when Phase 3 finds nothing (VLM-only windows always go to review).
-   Either way, measure on another freshly frozen held-out set. **Decided 2026-12-06: (a).** Held-out set 3 is frozen (17 clips after vetting, Phase 7 report); development clips labelled (27 new CADP, 4 UA-DETRAC) and box fusion adopted in Phase 2; now: run Phases 1–2 on the GPU, re-tune with leave-one-clip-out scoring, run held-out set 3 once.
+   Either way, measure on another freshly frozen held-out set. **Decided 2026-12-06: (a).** Held-out set 3 is frozen (17 clips after vetting, Phase 7 report); development clips labelled (27 new CADP, 4 UA-DETRAC) and box fusion adopted in Phase 2; GPU run done (yolo11s 18/43 development incident clips found, yolo11x 12/43: yolo11s kept); re-tuned (option A) and held-out set 3 run once: 5/14 found, 2/3 false alarms (Phase 7 report). Open: false alarms on normal traffic need a new rule or a VLM check, not thresholds.
 2. Phase 3 in dense two-wheeler traffic, small-object detection (SAHI), moving-camera compensation: measure only on held-out clips.
 3. Optional VLM experiments: a prompt without CV hints; native video input.
 4. Reviewer actions in the app; authentication before anything is shared; a small user study.
@@ -218,6 +223,7 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
   * `run` writes outputs on the server; bring them back with a results zip and `run_phase4.py import`, then `revalidate` (keeps the GPU timings);
   * the Hugging Face "xet" download stalled; the chunked parallel download worked;
   * the shared account also has another env (`drowsy`) and 85 GB of other models: leave them alone.
+  * the container allows 2048 threads in total and the other project can use over 1000: two parallel Phase 1 runs failed with `Could not open codec h264, error: -11`. Run Phase 1 as one process and cap threads (`OMP_NUM_THREADS=4 OPENCV_FFMPEG_CAPTURE_OPTIONS="threads;2"`); check failed clips in the JSON summary.
 
 ## 9. Change log
 * **2026-11-30:** Plan finalised. Phase 0 done.
@@ -298,3 +304,5 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
   * 10 detector settings compared; yolo11x and tiling compared end to end. All are worse end to end with the current rules, so the configuration is unchanged. 179 tests pass.
   * **More data and re-tuning, held-out set 3** (owner go-ahead, 2026-12-06): thumbnails of 250 more CADP folders judged by footage rules (50 pass, 5 duplicates); seeded split; 4 held-out clips excluded on full frames before any run and replaced by seeded draws; 19 held-out labels (15 CADP, 4 UA-DETRAC) committed and hash-frozen before any run; the 8 previously held-out clips moved to development. Selection record: `data/clip_selection_2026-12-06.tsv`.
   * **Development set and tracking fixes** (2026-12-06): 27 new CADP development labels (drafted from full frames before any run; the owner chose not to review them) and 4 UA-DETRAC; 4 more clips excluded by the footage rules (000607, 000697, 000913, 001343); Phase 0 vetting excluded held-out 000352 and UA-DETRAC 40903 (measured as moving). Phase 2: `fuse_detections` (rider + bike, cross-class duplicates) adopted; `recover_tracklets` and the occlusion-aware join built, tested, left off; `exp_detection.py` scores development labels only and caches detections. Results in the Phase 7 report. 183 tests pass.
+  * **GPU run of Phases 1–3 on all 74 clips** (2026-12-06): server pulled to `a013eec`; 50 clips uploaded; Phase 1 on 45 new clips; Phases 2–3 with yolo11s and yolo11x (fusion on). Development split only: yolo11s finds 18/43 incident clips (top-1 15/43, 5/10 false alarms), yolo11x 12/43 (3/10). yolo11s kept. First attempt hit the server's thread limit (see Gotchas) and was rerun.
+  * **Phase 3 re-tune and held-out set 3** (2026-12-06): `scripts/tune_phase3.py` (1,024 settings, leave-one-clip-out); owner chose option A (`max_ground_offset_box_heights` 0.5, `min_closing_speed_hps` 0.15, `min_moving_speed_hps` 0.4). Development 24/43 found, 5/10 flagged. Held-out set 3 run once: 5/14 found (types 5/5), 2/3 flagged. UA-DETRAC 39361 marked as an expected failure in the regression test. 182 tests pass, 1 expected failure.
