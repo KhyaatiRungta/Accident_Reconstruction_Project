@@ -25,3 +25,20 @@ open_question: two contacts (car-car, then the sliding car and a pedestrian abou
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/001117, 504 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Pillarboxed, small and distant at the top of the picture; long shadow in the foreground.
   Owner to confirm.'
+participants:
+- []
+- - V1
+- - P1
+participants_mapped:
+- role: dark sedan coming from the left (striking car)
+  frame: 164
+  track: null
+  iou: 0.12
+- role: white car crossing ahead of it
+  frame: 164
+  track: V1
+  iou: 0.853
+- role: pedestrian on the crossing at the right (struck afterwards)
+  frame: 164
+  track: P1
+  iou: 0.552

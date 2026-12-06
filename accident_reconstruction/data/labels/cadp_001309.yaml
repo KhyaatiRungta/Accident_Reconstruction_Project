@@ -23,3 +23,15 @@ open_question: the picture seems to zoom in slightly after the impact; whether t
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/001309, 262 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Compilation captions at the top. Drawn as a replacement for 001258 (seeded draw from the
   development clips). Owner to confirm.'
+participants:
+- - B1
+- - V10
+participants_mapped:
+- role: motorcyclist on the road in front of the SUV
+  frame: 100
+  track: B1
+  iou: 0.439
+- role: white SUV driving towards the camera
+  frame: 100
+  track: V10
+  iou: 0.882

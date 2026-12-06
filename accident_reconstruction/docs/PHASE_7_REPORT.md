@@ -360,7 +360,62 @@ Missed:
 * **Below the development estimate:** 5/14 = 36%, against the LOCO estimate of 56%. New CADP footage is harder than the development clips.
 * **False alarms on normal traffic remain the main weakness** (2/3 here, 5/10 in development).
 * **Next fix:** a rule that a contact must change a road user's motion, or a VLM check of the window. More threshold tuning will not help.
-* **Phases 4–6 were not re-run on held-out set 3**, so these are Phase 3 (candidate) numbers only.
+* Phases 4–6 on held-out set 3 are in the next subsection.
+
+### Phases 4–6 on held-out set 3, and a second try at tracking (2026-12-06)
+
+**Run.** The GPU server ran the rest of the pipeline on held-out set 3, with no setting changed after the Phase 3 scoring above:
+* privacy fixes on every clip;
+* Phase 4 (Qwen3-VL-8B, prompt v5) on every candidate window;
+* Phases 5–6.
+
+Phase 0 previews (`input_metadata.json`) were added for the new clips first, because Phase 6 needs them.
+
+**Participant mapping.** `scripts/map_participants.py` filled each label's `participants` from its frozen boxes, as the protocol requires.
+* Set 3 labels had no `participants: []` placeholder, so the script now appends the generated block at the end.
+* The frozen text stays a byte-identical prefix (checked against the committed files for all 14 CADP labels).
+* 5 of the 29 labelled road users have no track at IoU ≥ 0.3, one each in 000000, 000267, 000391, 001117 and 001207. Three of the five are small motorcyclists.
+
+| Held-out set 3, end to end | Result |
+|---|---|
+| Phase 3 found the incident | 5/14 |
+| **Phase 5 verified the incident claim** (supported, Strong) | **4/14**: 000323, 000331, 000977, 001117 |
+| Found by Phase 3 but no matching claim | 000000 (one of the two motorcyclists was never tracked) |
+| No-incident clips: correct abstention | 1/3 (40743) |
+| No-incident clips: false incident survived verification | 2/3 (39311, 40855) |
+| Final reports written (Phase 6) | 17/17 |
+
+Phase 4 on the two false alarms:
+* 40855: the model called both windows `unclear`;
+* 39311: the model agreed with the rule (vehicle–VRU) on 3 of 5 windows.
+
+So the VLM does not reliably reject normal traffic either. The verification gate checks evidence, not whether a crash happened, so it cannot remove these false alarms.
+
+**Tracking, second try (development clips, 70 labelled road users).**
+
+| Variant | Detected | Tracked | UA-DETRAC IDF1 |
+|---|---|---|---|
+| Fusion (adopted) | 52 | 49 | 0.689 / 0.778 |
+| + weak-track recovery limited to two-wheelers / pedestrians | 51 | 48 | unchanged |
+| + occlusion join with a 2 s gap, cover ≥ 0.3 in ≥ 50% of the gap | 52 | 49 | unchanged |
+
+* Recovery limited to two-wheelers and pedestrians found no chain that passed its persistence tests.
+* The looser occlusion join still never joined a track.
+* **Both stay off.** The remaining misses (21/70 road users) are road users the detector never sees well enough (blur, size, wrong class), not lost tracks. Fixing them needs a detector trained on this kind of footage.
+
+**Scorer fix.** `eval_phase3.py` now leaves out held-out clips that Phase 0 vetting measured as moving (000352, UA-DETRAC 40903). Their labels stay frozen and untouched. Earlier it scored them, so the held-out counts above were taken on the 17 frozen clips by hand.
+
+**Status of the Phase 7 findings.**
+
+| Finding | Status |
+|---|---|
+| Split rider / bike boxes, duplicate car/truck boxes | Fixed (box fusion) |
+| Few incidents found on new footage | Improved: held-out 1/6 → 5/14 found, 4/14 verified end to end |
+| Struck road user (small or fast two-wheeler) not detected | Open: detector limit; tracking changes do not help (tested) |
+| Tracks lost behind other vehicles | Tested, no effect on these clips; off |
+| False alarms on normal traffic | Open: no threshold setting, nor Phase 4–5, removes them |
+| Held-out scorer counted vetting-excluded clips | Fixed |
+| Phases 4–6 not run on the latest held-out set | Done |
 
 ## Results (full tables in [`PHASE_7_METRICS.md`](PHASE_7_METRICS.md))
 **End to end** (development: 14 scored clips, including the 3 clips moved from held-out; held-out: the 6 fresh

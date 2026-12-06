@@ -22,3 +22,15 @@ open_question: the motorcycle falls on its own (skid on a wet road) before it sl
   because the fallen rider and bike end in contact with the SUV. single_vehicle would also be defensible.
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000267, 117 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. On-screen clock at the top. Owner to confirm.'
+participants:
+- []
+- - V4
+participants_mapped:
+- role: motorcyclist riding up the wet road from the bottom left
+  frame: 64
+  track: null
+  iou: 0.0
+- role: white SUV coming down the road towards the camera
+  frame: 64
+  track: V4
+  iou: 0.908

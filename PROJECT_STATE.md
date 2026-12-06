@@ -1,6 +1,6 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-06 (Phase 7: Phase 3 re-tuned with leave-one-clip-out scoring; held-out set 3 run once)
+**Last updated:** 2026-12-06 (Phase 7: Phases 4–6 run on held-out set 3; tracking retried; scorer fixed)
 **One-line status:** All phases (0–7) are done.
 * Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
 * Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
@@ -20,9 +20,11 @@
 * **GPU run, all 74 clips, fusion on** (development split only scored; held-out set 3 not looked at): Phase 3 with the current rules finds **yolo11s 18/43** development incident clips (5 false alarms on 10 no-incident clips) vs **yolo11x 12/43** (3 false alarms). The larger detector is again worse end to end, so **yolo11s stays**.
 
 * **Phase 3 re-tuned** (`scripts/tune_phase3.py`, 1,024 settings, leave-one-clip-out): the owner chose the moderate option A (3 thresholds loosened). Development: 24/43 found (was 18/43), 5/10 no-incident clips flagged (unchanged; LOCO estimate 24/43 and 7/10). No setting removes the false alarms on normal traffic.
-* **Held-out set 3, run once with A:** **5/14 incident clips found, all with the correct type** (top-1 4/14); 2/3 no-incident clips flagged. Phase 3 only; Phases 4–6 were not re-run on it.
+* **Held-out set 3, run once with A:** **5/14 incident clips found, all with the correct type** (top-1 4/14); 2/3 no-incident clips flagged.
+* **Held-out set 3 end to end** (GPU server: Qwen3-VL-8B, Phases 5–6): **4/14 incident claims verified** (supported, Strong); 1/3 no-incident clips correctly abstain, and the false alarms on 2/3 survive verification. 17 final reports.
+* **Tracking retried:** weak-track recovery limited to two-wheelers / pedestrians, and a looser occlusion join, give no gain on the development clips, so both stay off. The remaining misses are detector limits.
 
-**Next: submission. After it: a rule or VLM check against false alarms on normal traffic; Phases 4–6 on held-out set 3.**
+**Next: submission. After it: a fix for false alarms on normal traffic (neither the rules nor Phases 4–5 remove them), and a detector trained on this kind of footage for small two-wheelers.**
 
 > **How to use this file.** Start every new chat or work session by reading it. It is the living status of the project: what exists, what was decided and why, and what to do next. **Update it after every change**: the status line, the affected section, *Next steps*, *Open decisions*, and a dated line in the *Change log*. The fixed design (goals, phases, evaluation plan) is in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). This file records progress against it.
 
@@ -306,3 +308,4 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
   * **Development set and tracking fixes** (2026-12-06): 27 new CADP development labels (drafted from full frames before any run; the owner chose not to review them) and 4 UA-DETRAC; 4 more clips excluded by the footage rules (000607, 000697, 000913, 001343); Phase 0 vetting excluded held-out 000352 and UA-DETRAC 40903 (measured as moving). Phase 2: `fuse_detections` (rider + bike, cross-class duplicates) adopted; `recover_tracklets` and the occlusion-aware join built, tested, left off; `exp_detection.py` scores development labels only and caches detections. Results in the Phase 7 report. 183 tests pass.
   * **GPU run of Phases 1–3 on all 74 clips** (2026-12-06): server pulled to `a013eec`; 50 clips uploaded; Phase 1 on 45 new clips; Phases 2–3 with yolo11s and yolo11x (fusion on). Development split only: yolo11s finds 18/43 incident clips (top-1 15/43, 5/10 false alarms), yolo11x 12/43 (3/10). yolo11s kept. First attempt hit the server's thread limit (see Gotchas) and was rerun.
   * **Phase 3 re-tune and held-out set 3** (2026-12-06): `scripts/tune_phase3.py` (1,024 settings, leave-one-clip-out); owner chose option A (`max_ground_offset_box_heights` 0.5, `min_closing_speed_hps` 0.15, `min_moving_speed_hps` 0.4). Development 24/43 found, 5/10 flagged. Held-out set 3 run once: 5/14 found (types 5/5), 2/3 flagged. UA-DETRAC 39361 marked as an expected failure in the regression test. 182 tests pass, 1 expected failure.
+  * **Phases 4–6 on held-out set 3, tracking retry, scorer fix** (2026-12-06): Phase 0 previews, privacy fixes, Phase 4 (Qwen3-VL-8B), Phases 5–6 on the 17 frozen clips: 4/14 verified, 2/3 false incidents, 17 reports. `map_participants.py` appends the mapping when a label has no placeholder (frozen text kept as a byte-identical prefix; 14 set-3 labels mapped). `eval_phase3.py` leaves out vetting-excluded held-out clips. Recovery limited to two-wheelers / pedestrians and a looser occlusion join tested: no gain, both off. Context file: execution status and the execution decisions added.

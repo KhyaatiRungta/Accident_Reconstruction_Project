@@ -21,3 +21,10 @@ open_question: a lone motorcycle fall with no contact (the pedestrian is about 2
   The thumbnail suggested a collision; the full frames show none.
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000301, 265 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. TV-channel caption in the lower part of the picture. Owner to confirm.'
+participants:
+- - B2
+participants_mapped:
+- role: motorcyclist riding down the street towards the camera
+  frame: 126
+  track: B2
+  iou: 0.577

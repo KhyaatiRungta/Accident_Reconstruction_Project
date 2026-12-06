@@ -52,10 +52,14 @@ def map_clip(clip: str, dry: bool = False) -> list[dict]:
         log.append({"role": pb["role"], "frame": pb["frame"], "track": best[1] if ok else None, "iou": round(best[0], 3)})
     if not dry:
         # rewrite only the two generated keys, keeping the frozen text above them byte-identical
-        head = text.split("\nparticipants: []\n")
-        assert len(head) == 2, f"{clip}: expected exactly one 'participants: []' line (already mapped?)"
+        assert "participants_mapped" not in lab, f"{clip}: already mapped"
         mapped = yaml.safe_dump({"participants": groups, "participants_mapped": log}, sort_keys=False, width=120)
-        lp.write_bytes((head[0] + "\n" + mapped + head[1]).encode("utf-8"))
+        head = text.split("\nparticipants: []\n")
+        if len(head) == 2:      # a placeholder line: replaced in place
+            lp.write_bytes((head[0] + "\n" + mapped + head[1]).encode("utf-8"))
+        else:                   # no placeholder (held-out set 3): appended, so the frozen text stays a byte-identical prefix
+            assert "\nparticipants:" not in text, f"{clip}: unexpected 'participants' key"
+            lp.write_bytes((text if text.endswith("\n") else text + "\n").encode("utf-8") + mapped.encode("utf-8"))
     return log
 
 

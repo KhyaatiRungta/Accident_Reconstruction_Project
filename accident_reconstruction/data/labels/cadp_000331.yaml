@@ -25,3 +25,20 @@ open_question: the picture seems to zoom in at about 2.8 s (likely an edit in th
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000331, 168 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Drawn as a replacement for 000709 (seeded draw from the development clips). Owner to
   confirm.'
+participants:
+- - V14
+- - V1
+- - V2
+participants_mapped:
+- role: black SUV coming from the right and turning across (striking vehicle)
+  frame: 70
+  track: V14
+  iou: 0.822
+- role: silver SUV waiting at the left
+  frame: 70
+  track: V1
+  iou: 0.931
+- role: blue sedan driving alongside the black SUV
+  frame: 70
+  track: V2
+  iou: 0.953

@@ -22,3 +22,15 @@ open_question: the two cars overlap heavily in the image at the box frame (the h
   box-to-track mapping may be unreliable. Which car moved into the other is not certain.
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/001266, 583 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Long clip; the incident is in the middle. Owner to confirm.'
+participants:
+- - V8
+- - V13
+participants_mapped:
+- role: white SUV driving towards the camera in the left lane
+  frame: 206
+  track: V8
+  iou: 0.923
+- role: white hatchback overtaking it on the right
+  frame: 206
+  track: V13
+  iou: 0.688

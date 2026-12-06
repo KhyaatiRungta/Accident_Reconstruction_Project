@@ -24,3 +24,15 @@ open_question: the view jumps between frames 65 and 66 and again around 86-88 an
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000977, 316 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Compilation caption "Traffic Accidents" at the bottom right; a traffic-light pole in the
   foreground. Owner to confirm.'
+participants:
+- - V10
+- - B2
+participants_mapped:
+- role: white van turning left at the junction
+  frame: 70
+  track: V10
+  iou: 0.746
+- role: motorcyclist in a white shirt riding into its path
+  frame: 70
+  track: B2
+  iou: 0.391

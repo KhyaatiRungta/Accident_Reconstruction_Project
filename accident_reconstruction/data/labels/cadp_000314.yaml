@@ -23,3 +23,15 @@ open_question: the sedan hides most of the SUV at the moment of contact, so the 
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000314, 173 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Red-light camera (ATS caption "Charles County, MD"); the vehicles are distant. A white
   pickup parked at the left edge is not involved. Owner to confirm.'
+participants:
+- - V4
+- - V9
+participants_mapped:
+- role: red sedan driving away from the camera and turning across the junction
+  frame: 34
+  track: V4
+  iou: 0.802
+- role: dark SUV coming from the right
+  frame: 34
+  track: V9
+  iou: 0.722

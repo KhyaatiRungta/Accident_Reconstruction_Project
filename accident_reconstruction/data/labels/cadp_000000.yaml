@@ -11,7 +11,18 @@ confidence: medium
 participant_boxes:
 - {role: motorcyclist in a blue shirt riding down from the upper left, frame: 489, box: [236, 180, 277, 228]}
 - {role: motorcyclist in an orange shirt riding down from the right, frame: 489, box: [337, 199, 370, 250]}
-participants: []
+participants:
+- []
+- - B59
+participants_mapped:
+- role: motorcyclist in a blue shirt riding down from the upper left
+  frame: 489
+  track: null
+  iou: 0.0
+- role: motorcyclist in an orange shirt riding down from the right
+  frame: 489
+  track: B59
+  iou: 0.527
 event_order:
 - in a busy junction, two motorcyclists (blue shirt from the upper left, orange shirt from the right) converge towards the
   bottom of the frame (~16.0-16.4 s)

@@ -3,6 +3,10 @@
 > **Who this file is for:** an AI assistant (or a new human team member) who knows *nothing* about this project and must be able to continue the work correctly. It explains **what** is being built, **why** each decision was made, **how** the work is split into phases, and **what has and has not been decided**. Read it fully before writing any code.
 >
 > **Status at time of writing (2026-11-30):** Planning is complete. **No execution phase has been started.** Three inputs are still pending from the user (see Section 17). Execution begins at Phase 0.
+>
+> **Execution status (2026-12-06):** Phases 0–7 are done. The living status is [`PROJECT_STATE.md`](PROJECT_STATE.md); the results are in `accident_reconstruction/docs/PHASE_7_REPORT.md`.
+> * Latest held-out result (set 3, 17 clips frozen before any run): Phase 3 found 5/14 incidents and Phase 5 verified 4/14 as supported claims; 2/3 no-incident clips raised false incidents.
+> * Main open weakness: false alarms on normal traffic. This document is the design and was not rewritten; the decisions taken during execution are added to Section 18.
 
 ---
 
@@ -553,6 +557,11 @@ Rationale: the whole guide is ambitious for three people. Each stage is individu
 | `root_cause.json` vs `contributing_factors.json` | **Use `contributing_factors.json`** | Consistent, avoids overpromising |
 | Drop "time saved" metric | Dropped | Requires a user study |
 | Execution split | **Phases 0–7**, each with a reviewable output | Convenient to execute and check |
+| Qwen3-VL size (execution) | **Changed:** 8B on the university GPU server (2× V100) | States the key contact correctly in 4/6 incident windows vs 1/6 for 4B |
+| Detector size (execution, Phase 7) | **Keep yolo11s** | yolo11x detects more objects but finds fewer incidents end to end (dev 12/43 vs 18/43 with the rules of the time) |
+| Split two-wheeler / duplicate boxes (Phase 7) | **Added:** box fusion before tracking (`detection.fusion`) | Rider + bike and car/truck duplicates became one road user: 48 → 52 of 70 labelled road users detected |
+| Weak-track recovery, occlusion-aware join (Phase 7) | **Built, tested, off** | No gain on the development clips (also when limited to two-wheelers / pedestrians, or with a looser occlusion join); recovery lowered UA-DETRAC IDF1 |
+| Phase 3 thresholds (Phase 7) | **Re-tuned** on 53 development clips, leave-one-clip-out (owner chose the moderate option) | Dev 18/43 → 24/43 found, false alarms unchanged; the high-recall option flagged every no-incident clip |
 
 ---
 

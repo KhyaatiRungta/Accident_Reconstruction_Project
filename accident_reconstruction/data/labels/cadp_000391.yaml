@@ -23,3 +23,15 @@ open_question: the camera appears to zoom in slightly from about 3 s; whether th
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000391, 249 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Low resolution (360x240); the rider is partly in front of a dark jeep. Same camera and
   incident as 000556, which was dropped as a duplicate before the split. Owner to confirm.'
+participants:
+- - V5
+- []
+participants_mapped:
+- role: white sedan driving round the roundabout towards the camera (striking car)
+  frame: 74
+  track: V5
+  iou: 0.897
+- role: motorcyclist next to the dark jeep
+  frame: 74
+  track: null
+  iou: 0.196

@@ -21,3 +21,15 @@ heldout: true
 open_question: null
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000204, 248 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Wide empty junction, washed-out daylight; the road users are small. Owner to confirm.'
+participants:
+- - P6
+- - V1
+participants_mapped:
+- role: motorcyclist riding up the road on the right
+  frame: 68
+  track: P6
+  iou: 0.866
+- role: white hatchback entering from the right edge
+  frame: 68
+  track: V1
+  iou: 0.518

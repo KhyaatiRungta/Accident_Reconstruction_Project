@@ -24,3 +24,20 @@ open_question: the camera seems to zoom in slowly from about 2 s; whether this c
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/000323, 225 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Drawn as a replacement for 000238 (seeded draw from the development clips). Owner to
   confirm.'
+participants:
+- - V9
+- - V6
+- - V1
+participants_mapped:
+- role: white SUV turning left across the road
+  frame: 46
+  track: V9
+  iou: 0.904
+- role: white-cab crane truck coming towards the camera behind it
+  frame: 46
+  track: V6
+  iou: 0.536
+- role: blue hatchback waiting on the right (struck afterwards)
+  frame: 46
+  track: V1
+  iou: 0.855

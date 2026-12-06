@@ -22,3 +22,15 @@ open_question: null
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/001207, 257 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Red-light camera (ATS caption "West Miami, FL"); a parked dark SUV in the left foreground is
   not involved. Owner to confirm.'
+participants:
+- - V5
+- []
+participants_mapped:
+- role: silver sedan driving away from the camera into the junction
+  frame: 194
+  track: V5
+  iou: 0.87
+- role: dark pickup crossing fast from the right
+  frame: 194
+  track: null
+  iou: 0.0

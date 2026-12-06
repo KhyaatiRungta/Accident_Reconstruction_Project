@@ -42,8 +42,18 @@ def evaluate(ca_dir=None, proposed=None, split="dev"):
     """split: 'dev' (default: the tuned clips, as reported in Phase 3), 'test' (Phase 7 held-out) or None (all)."""
     cfg = load_config()
     rows = []
+    # held-out protocol: a test clip that Phase 0 vetting measured as MOVING was excluded from the held-out set
+    # (Phase 7 report); it keeps split=test in the manifest (its frozen label is untouched) but is not scored
+    vet = REPO_ROOT / "data" / "clip_vetting.csv"
+    moving = set()
+    if vet.exists():
+        import csv
+        with open(vet, encoding="utf-8") as f:
+            moving = {v["clip_id"] for v in csv.DictReader(f) if v["fixed_camera"] == "False"}
     for m in load_manifest(REPO_ROOT / cfg.project.manifest_path):
         if split and m.split != split:
+            continue
+        if m.split == "test" and m.clip_id in moving:
             continue
         lp = REPO_ROOT / "data" / "labels" / f"{m.clip_id}.yaml"
         ca = load_ca(m.clip_id, ca_dir)

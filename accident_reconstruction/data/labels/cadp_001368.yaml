@@ -21,3 +21,10 @@ open_question: whether the truck touches the small white car is not visible (the
   car drives on afterwards, so labelled single_vehicle (rollover).
 drafted_note: 'Phase 7 held-out set 3 (CADP extracted_frames/001368, 358 frames, fps ASSUMED 30), labelled BEFORE any
   pipeline stage ran on it. Rain, wet road; caption "KOCAELI" at the bottom right. Owner to confirm.'
+participants:
+- - V11
+participants_mapped:
+- role: white tanker truck coming out of the roundabout towards the camera
+  frame: 210
+  track: V11
+  iou: 0.875
