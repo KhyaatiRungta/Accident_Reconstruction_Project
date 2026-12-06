@@ -216,3 +216,11 @@ verification:
 report:
   formats: [json, pdf]
   include_disclaimer: true
+  plain_language:                  # section for non-technical readers (accrecon/plain_language.py): fixed templates,
+    enabled: true                  # every sentence cites the verified statements / factors / evidence it rests on
+    ai_summary:                    # optional LLM draft on top (accrecon/llm_summary.py), used ONLY if every sentence
+      enabled: true                # passes the checks; otherwise the template text stands alone
+      model: anthropic/claude-sonnet-5.5   # any OpenRouter model id
+      api_key_env: OPENROUTER_API_KEY      # the key is read from this environment variable, never stored in a file
+      timeout_seconds: 60
+      max_attempts: 2              # one retry with the failed checks listed

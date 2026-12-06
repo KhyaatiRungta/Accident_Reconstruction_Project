@@ -30,6 +30,14 @@ C:\Users\khyaa\venvs\accrecon\Scripts\python.exe scripts\fetch_assets.py        
 * Weights go to `models.weights_dir` (`~/venvs/weights`); set `ACCRECON_WEIGHTS_DIR` to use another folder without
   editing the config. `fetch_assets.py --from <folder>` copies them from a local folder instead of downloading.
 
+### Optional: AI-drafted summary in the reports (OpenRouter)
+Every report has a plain-language section built from fixed templates; it needs no key. An additional short summary
+can be drafted by an LLM through OpenRouter. It is used only if every sentence passes automatic checks against the
+verified statements it cites. To turn it on, copy `.env.example` to `.env` in this folder and put your key after
+`OPENROUTER_API_KEY=`. `.env` is git-ignored, so **never** put the key in any other file. Only the verified statements
+are sent as text: no video, no frames, no clip name or location. The model is set in `configs/config.yaml`
+(`report.plain_language.ai_summary.model`).
+
 ### On a Linux GPU server (Phases 1-3, optional)
 Masking and detection run about 24x faster on a GPU, with identical results (checked in Phase 7). Use a separate
 environment: the packages of `requirements-lock.txt` except torch, torchvision and `opencv-python`, then a torch

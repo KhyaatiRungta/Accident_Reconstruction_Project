@@ -197,6 +197,35 @@ def render_pdf(report: FinalReport, out: Path, pdf_path: Path | None = None) -> 
 
     st = [Paragraph(f"Incident reconstruction report: {e(report.clip_id)}", h1),
           Paragraph(f"<i>{e(report.disclaimer)}</i>", small), Spacer(1, 4 * mm)]
+    pl = report.plain_language
+    if pl is not None:
+        from .plain_language import cite
+        big = ParagraphStyle("big", parent=body, fontSize=10.5, leading=14)
+        cit = lambda s: f" <font size='7' color='#555555'>{e(cite(s))}</font>"
+        st += [Paragraph("In plain words", h2), Paragraph(f"<b>{e(pl.headline)}</b>", big)]
+        if pl.ai_summary:
+            st += [Paragraph("Short summary", h3)]
+            st += [Paragraph(e(s.text) + cit(s), big) for s in pl.ai_summary]
+            st += [Paragraph(f"<i>{e(pl.ai_summary_source)}. The detailed findings below are the authoritative "
+                             f"version.</i>", small)]
+        if pl.what_happened:
+            st += [Paragraph("What the video appears to show", h3)]
+            st += [Paragraph("&bull; " + e(s.text) + cit(s), body) for s in pl.what_happened]
+        if pl.not_confirmed:
+            st += [Paragraph("What the video does not confirm", h3)]
+            st += [Paragraph("&bull; " + e(s.text) + cit(s), body) for s in pl.not_confirmed]
+        if pl.factors:
+            st += [Paragraph("Things that may have played a part (not causes, not blame)", h3)]
+            st += [Paragraph("&bull; " + e(s.text) + cit(s), body) for s in pl.factors]
+        st += [Paragraph("What this report cannot tell you", h3)]
+        st += [Paragraph("&bull; " + e(x), body) for x in pl.cannot_tell]
+        st += [Paragraph("How sure is \"sure\"?", h3)] + [Paragraph("&bull; " + e(x), small) for x in pl.certainty_legend]
+        st += [Paragraph("Words used in this report", h3),
+               grid([[P(k, small), P(v, small)] for k, v in pl.glossary.items()], [50 * mm, 132 * mm], header=False),
+               Paragraph("<i>The IDs in square brackets point to the detailed findings and the evidence index later "
+                         "in this report, where each item is listed with its time and the video frames it rests "
+                         "on.</i>", small),
+               PageBreak()]
     m = report.metadata
     rows = [[P("clip"), P(report.clip_id)], [P("source video"), P(m.source_video)],
             [P("date / time (metadata, not evidence)"), P(m.incident_datetime)], [P("camera"), P(m.camera_id)],
@@ -271,8 +300,24 @@ def render_pdf(report: FinalReport, out: Path, pdf_path: Path | None = None) -> 
     return pdf_path
 
 
-def run_phase6(out: Path, log=print) -> FinalReport:
-    rep = build_final_report(out)
+def add_plain_language(rep: FinalReport, out: Path, opts: dict | None, log=print) -> FinalReport:
+    """Plain-language section (templates) + the optional checked AI summary. Changes nothing else in the report."""
+    from .llm_summary import ai_summary
+    from .plain_language import build_plain_language
+    if opts is None:
+        from .config import load_config
+        opts = (load_config().report or {}).get("plain_language", {})
+    if not opts.get("enabled", True):
+        return rep
+    pl = build_plain_language(rep)
+    sents, source, note = ai_summary(rep, out, opts.get("ai_summary", {}), log=log)
+    pl.ai_summary, pl.ai_summary_source, pl.ai_note = sents, source, note
+    rep.plain_language = pl
+    return rep
+
+
+def run_phase6(out: Path, log=print, plain_opts: dict | None = None) -> FinalReport:
+    rep = add_plain_language(build_final_report(out), out, plain_opts, log)
     (out / "final_report.json").write_text(rep.model_dump_json(indent=1), encoding="utf-8")
     # the PDF is rendered from the file just written (the JSON is the source of truth)
     rep2 = FinalReport.model_validate_json((out / "final_report.json").read_text(encoding="utf-8"))

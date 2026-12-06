@@ -91,6 +91,50 @@ The app is bound to **127.0.0.1** (`.streamlit/config.toml`).
 | The app is bound to localhost, with a content warning and opt-in footage | It shows incident footage, even if masked. The plan asks for content warnings. |
 | ReportLab and pypdf (new packages) | ReportLab is a pure-Python PDF writer with images and tables (BSD). pypdf lets the checker read the PDF back (BSD-3). Licences are recorded in `docs/LICENSES.md`. |
 
+## Plain-language section (added 2026-12-06, owner request)
+The detailed report is written for reviewers. Each report now opens with **"In plain words"** for readers with no
+technical background.
+
+**Template text** (`src/accrecon/plain_language.py`), always present, built only from `final_report.json`:
+* **Headline:** how many moments were flagged, or that nothing was found (and that this does not prove nothing happened).
+* **Each moment:**
+  * the incident in everyday words ("It looks as if pedestrian P3 was hit by a vehicle (V9, V11 or V13)");
+  * *what the system measured*, from the signals the incident statement cites (contact, sharp slowing, a sudden turn, a fall, staying down), with times;
+  * how many masked frames are included;
+  * how well the evidence supports it.
+* **AI description sentences:** quoted **verbatim**, each with its support level in words.
+* **Statements the video does not confirm:** shown as not confirmed, with no finding either way.
+* **Factors:** in everyday words, with their strength and the alternative explanations; every factor is stated as "not a cause, not blame".
+* **Fixed reference blocks:**
+  * *what this report cannot tell you* (speeds, fault, injuries, intentions, things out of view, traffic lights);
+  * a scale explaining each support level;
+  * a 12-term glossary.
+* **Citations:** every sentence ends with its citations, e.g. `[C01; evidence E002, E001, ...]`. They point to the detailed findings and the evidence index.
+
+**AI-drafted summary** (`src/accrecon/llm_summary.py`), optional, on top of the template text:
+* **Input and model:** an OpenRouter model (default `anthropic/claude-sonnet-5.5`) receives only the verified statements and factors, as text: no video, frames, clip name or location.
+* **Output:** 3–6 sentences, each citing statement or factor IDs.
+* **Checks:** a sentence is rejected if it
+  * cites an unknown ID;
+  * contains forbidden content (speed, distance, fault, intent, injury) or causal wording;
+  * states a number that is not in the statements it cites;
+  * names a road user not in the moments it cites;
+  * uses certainty words without Strong support;
+  * presents a not-confirmed statement as fact.
+* **Retry and fallback:** one retry lists the failed checks. If the retry also fails, or there is no key, the template text stands alone and the report says why.
+* **Evidence IDs:** taken from the cited statements, never from the model.
+* **Cache:** answers are cached by an input hash (`phase6/ai_summary.json`) and re-checked on every render.
+* **Key:** read from `OPENROUTER_API_KEY` (environment or the git-ignored `.env`).
+* **Status:** not yet run with a key.
+
+**Checker** (`scripts/check_phase6.py`), two new checks:
+* `plain_language_cites_only_reported_items`: every sentence cites reported items only, quotes only their verbatim text and carries exactly their evidence IDs; the AI summary is re-validated.
+* `pdf_has_plain_language_section`: the PDF contains the section.
+
+The ID and verbatim checks now read only the detailed part of the PDF. An existing test showed why: the plain section quotes statements too, and could otherwise hide a statement missing from the detailed findings.
+
+All reports were regenerated: 25 on the laptop and the 17 of held-out set 3 on the GPU server. All 42 pass all 19 checks. Tests: `tests/test_plain_language.py` (12 new); 194 pass, 1 expected failure.
+
 ## Results
 | Clip | Windows in the report | Timeline statements | Not established | Omitted | Factors | Images | Review flags | PDF pages |
 |---|---|---|---|---|---|---|---|---|

@@ -380,6 +380,30 @@ class ReportImage(_Strict):
     caption: str
 
 
+class PlainSentence(_Strict):
+    """One plain-language sentence for a non-technical reader, with the verified items it rests on."""
+    text: str
+    claim_ids: list[str] = []
+    factor_ids: list[str] = []
+    evidence_ids: list[str] = []
+
+
+class PlainLanguage(_Strict):
+    """Plain-language section (accrecon.plain_language): fixed templates over the verified report, so it adds no
+    finding of its own. ai_summary is an optional LLM draft that passed automatic checks (every sentence cites
+    verified items); when it is absent or rejected, the template sentences stand alone."""
+    headline: str
+    what_happened: list[PlainSentence] = []
+    not_confirmed: list[PlainSentence] = []
+    factors: list[PlainSentence] = []
+    certainty_legend: list[str] = []
+    cannot_tell: list[str] = []
+    glossary: dict[str, str] = {}
+    ai_summary: list[PlainSentence] = []
+    ai_summary_source: Optional[str] = None   # model and checks, when ai_summary is used
+    ai_note: Optional[str] = None             # why there is no AI summary (no key, rejected, disabled)
+
+
 class FinalReport(_Strict):
     """final_report.json: the machine-readable source of truth for the PDF. Built ONLY from verification.json,
     contributing_factors.json, evidence.json and the clip's metadata: no new analysis."""
@@ -401,6 +425,7 @@ class FinalReport(_Strict):
     images: list[ReportImage] = []
     sources: dict = {}                        # file -> sha256 of the verified inputs
     disclaimer: str
+    plain_language: Optional[PlainLanguage] = None
 
 
 # -------------------------------------------------------------------- manifest

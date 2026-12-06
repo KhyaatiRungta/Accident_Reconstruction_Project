@@ -82,10 +82,38 @@ def check_clip(out: Path) -> dict:
     ok("summary_quotes_only_verified_claims", not bad, bad)
     ok("no_forbidden_content_in_findings",
        not [x for x in [c.text for c in reported] + [f.description for f in rf] if forbidden_type(x)])
+    # plain-language section: every sentence cites reported items only, quotes only their verbatim text, carries
+    # exactly their evidence; the AI summary must pass the same checks as when it was accepted
+    pl = rep.plain_language
+    bad = []
+    if pl is not None:
+        known_c = {c.claim_id: c for c in reported + abstain}
+        known_f = {f.factor_id: f for f in rf}
+        for s in pl.what_happened + pl.not_confirmed + pl.factors + pl.ai_summary:
+            cits = s.claim_ids + s.factor_ids
+            if not cits or any(c not in known_c for c in s.claim_ids) or any(f not in known_f for f in s.factor_ids):
+                bad.append(s.text[:60])
+                continue
+            for q in re.findall(r'"([^"]+)"', s.text):
+                if not any(known_c[c].text == q for c in s.claim_ids):
+                    bad.append(s.text[:60])
+            ev = {e for c in s.claim_ids for e in known_c[c].evidence_ids} | {e for f in s.factor_ids
+                                                                              for e in known_f[f].evidence_ids}
+            if set(s.evidence_ids) != ev:
+                bad.append(s.text[:60])
+        if pl.ai_summary:
+            from accrecon.llm_summary import validate
+            _, problems = validate([{"text": s.text, "cites": s.claim_ids + s.factor_ids} for s in pl.ai_summary], rep)
+            bad += problems
+    ok("plain_language_cites_only_reported_items", not bad, bad[:5])
     ok("images_masked_and_cited", all(i.file.startswith("phase4/packages/") and i.evidence_id in cited
                                       and (out / i.file).exists() for i in rep.images))
     text, n_img = pdf_text(out / "final_report.pdf")
-    flat = re.sub(r"\s+", " ", text)
+    flat_all = re.sub(r"\s+", " ", text)
+    # IDs and verbatim statements are checked in the DETAILED part only (from 'Clip and metadata' on): the
+    # plain-language section before it quotes statements too and must not hide one missing from the findings
+    flat = flat_all.split("Clip and metadata", 1)[-1]
+    ok("pdf_has_plain_language_section", rep.plain_language is None or "In plain words" in flat_all)
     ids = [c.claim_id for c in reported + abstain] + [f.factor_id for f in rf] + sorted(cited)
     miss = [i for i in ids if not re.search(rf"\b{i}\b", flat)]
     ok("pdf_contains_every_claim_factor_and_evidence_id", not miss, miss[:8])

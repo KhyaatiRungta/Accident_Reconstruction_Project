@@ -1,6 +1,6 @@
 # Project state: read this first
 
-**Last updated:** 2026-12-06 (Phase 7: Phases 4–6 run on held-out set 3; tracking retried; scorer fixed)
+**Last updated:** 2026-12-06 (Phase 6: plain-language section in every report; optional checked AI summary)
 **One-line status:** All phases (0–7) are done.
 * Phase 4 now runs **Qwen3-VL-8B** (prompt v5) on the university GPU server: it states the key contact or fall correctly in 4/6 incident windows (4B: 1/6).
 * Phase 5 verifies every statement deterministically against the computer-vision evidence and names contributing factors only where the evidence allows. Its gate is met.
@@ -23,6 +23,8 @@
 * **Held-out set 3, run once with A:** **5/14 incident clips found, all with the correct type** (top-1 4/14); 2/3 no-incident clips flagged.
 * **Held-out set 3 end to end** (GPU server: Qwen3-VL-8B, Phases 5–6): **4/14 incident claims verified** (supported, Strong); 1/3 no-incident clips correctly abstain, and the false alarms on 2/3 survive verification. 17 final reports.
 * **Tracking retried:** weak-track recovery limited to two-wheelers / pedestrians, and a looser occlusion join, give no gain on the development clips, so both stay off. The remaining misses are detector limits.
+
+* **Plain-language reports** (owner request): every report opens with "In plain words". It uses templates over the verified report only, and every sentence cites its statement / factor / evidence IDs. An optional OpenRouter summary is used only if every sentence passes the checks; the key goes in the git-ignored `accident_reconstruction/.env` (see `.env.example`). It has not yet run with a key. All 42 reports were regenerated and pass all 19 checks (docs/PHASE_6_REPORT.md).
 
 **Next: submission. After it: a fix for false alarms on normal traffic (neither the rules nor Phases 4–5 remove them), and a detector trained on this kind of footage for small two-wheelers.**
 
@@ -309,3 +311,4 @@ python scripts/eval_phase5.py        # Phase 5 scores against the labels
   * **GPU run of Phases 1–3 on all 74 clips** (2026-12-06): server pulled to `a013eec`; 50 clips uploaded; Phase 1 on 45 new clips; Phases 2–3 with yolo11s and yolo11x (fusion on). Development split only: yolo11s finds 18/43 incident clips (top-1 15/43, 5/10 false alarms), yolo11x 12/43 (3/10). yolo11s kept. First attempt hit the server's thread limit (see Gotchas) and was rerun.
   * **Phase 3 re-tune and held-out set 3** (2026-12-06): `scripts/tune_phase3.py` (1,024 settings, leave-one-clip-out); owner chose option A (`max_ground_offset_box_heights` 0.5, `min_closing_speed_hps` 0.15, `min_moving_speed_hps` 0.4). Development 24/43 found, 5/10 flagged. Held-out set 3 run once: 5/14 found (types 5/5), 2/3 flagged. UA-DETRAC 39361 marked as an expected failure in the regression test. 182 tests pass, 1 expected failure.
   * **Phases 4–6 on held-out set 3, tracking retry, scorer fix** (2026-12-06): Phase 0 previews, privacy fixes, Phase 4 (Qwen3-VL-8B), Phases 5–6 on the 17 frozen clips: 4/14 verified, 2/3 false incidents, 17 reports. `map_participants.py` appends the mapping when a label has no placeholder (frozen text kept as a byte-identical prefix; 14 set-3 labels mapped). `eval_phase3.py` leaves out vetting-excluded held-out clips. Recovery limited to two-wheelers / pedestrians and a looser occlusion join tested: no gain, both off. Context file: execution status and the execution decisions added.
+  * **Plain-language section** (2026-12-06, owner request): `plain_language.py` (templates, citations, 12-term glossary), `llm_summary.py` (OpenRouter, checks, retry, cache, `.env` key), Phase 6 PDF opens with "In plain words"; checker +2 checks (ID / verbatim checks read the detailed part only). 42 reports regenerated (25 laptop, 17 server), all pass. 12 new tests; 194 pass, 1 expected failure. AI summary not yet run: the owner adds the key to `.env` later.
