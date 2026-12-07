@@ -417,6 +417,60 @@ So the VLM does not reliably reject normal traffic either. The verification gate
 | Held-out scorer counted vetting-excluded clips | Fixed |
 | Phases 4–6 not run on the latest held-out set | Done |
 
+### Missed clips and ID changes (owner request, 2026-12-07)
+The owner reported two problems:
+* four development clips with a clearly visible crash (000309, 000237, 000327, 000548) were shown as "no collision";
+* vehicle IDs change during a clip.
+
+**Diagnosis of the four clips**, on the GPU-server outputs with the validated settings:
+
+| Clip | Cause |
+|---|---|
+| 000327 | **Found** by the current pipeline (vehicle–vehicle, 2.2–3.3 s, matching the label). The laptop app showed a stale report from before the Phase 7 fixes. |
+| 000309 | The struck sedan is detected late (its track starts one frame after contact). Then the young-partner guard (a box appearing beside a vehicle < 0.5 s before contact is treated as a fragment) drops the contact. More importantly, the two boxes never overlap at impact: there is a 10–40 px gap throughout. The vehicle–vehicle contact rule needs box overlap, and replacing it with "boxes close together" is exactly the situation of queuing traffic, where the false alarms come from. |
+| 000548 | The motorcyclist is never detected (best detection IoU 0.01): a detector limit. The car changes ID at impact (V1 → V3, both alive for 8 frames). |
+| 000237 | The truck is tracked (contact, shape change, braking), but it disappears into the dust cloud, so the single-vehicle rule's "stays down afterwards" evidence never appears. |
+
+**Tried, measured, not adopted.**
+* **Young-partner exception:** a young track born mostly outside the other box and living ≥ 0.6–1 s is not treated as a fragment.
+  * Tested on all 53 development clips: +1 found (000237), +1 false alarm (Adare roundabout).
+  * Leave-one-clip-out: no gain.
+  * It stays in the code, off (`young_partner_max_overlap: null`).
+* **Tracker identity options:** compared on UA-DETRAC ground truth and the 70 labelled road users.
+
+| Tracker | ID switches (39501 / 39511) | IDF1 | Tracked | Same ID within ±1.5 s | Speed |
+|---|---|---|---|---|---|
+| ByteTrack (adopted) | 4 / 1 | 0.689 / 0.778 | 49/70 | 0.45 | fast |
+| BoT-SORT + camera-motion compensation | 3 / 1 | 0.688 / 0.774 | 50 | 0.47 | fast |
+| BoT-SORT + appearance ReID | 4 / 2 | 0.696 / 0.776 | 52 | 0.48 | 60× slower |
+| ByteTrack, buffer 60, match 0.9 | 4 / 0 | 0.689 / 0.777 | 51 | 0.49 | fast |
+| ... + tracklet joining 1.0 s / 2 box heights | **2 / 0** | 0.69 / 0.78 | 51 | 0.49 | fast |
+
+  The last setting halved the ID switches, so Phases 2–6 were run with it on all 73 clips. End to end it was **worse**:
+  * development: 17/43 found (was 24/43), 7/10 false alarms (was 5/10);
+  * held-out: 3/3 false alarms (was 2/3).
+
+  Looser association keeps IDs longer, but it also attaches wrong boxes to tracks. That creates spurious motion and contacts, and the Phase 3 rules were tuned on the earlier tracks. **Reverted.** Adopting a different tracker needs a joint re-tune of Phase 3 on more data.
+
+**Final run, validated settings** (all 73 clips, GPU server). These reproduce the earlier numbers exactly:
+
+| | Found | False alarms | End to end |
+|---|---|---|---|
+| Development (53 clips) | 24/43 | 5/10 | — |
+| Held-out set 3 (17 clips) | 5/14 | 2/3 | **4/14 verified** (000323, 000331, 000977, 001117) |
+
+* Qwen (Phase 4) ran on all 68 candidate windows; 2 windows had malformed answers, which the validator repaired or dropped (000222, 000352).
+* All 73 reports pass all 19 report checks.
+* The laptop's earlier outputs were archived to `outputs/_archive_20261207/`, and only the reports of this run are in the app.
+
+**Still open:**
+* 000309: boxes never overlap, and a closeness rule would add false alarms;
+* 000548: the motorcyclist is never detected;
+* 000237: the truck is lost in dust;
+* ID changes at impact.
+
+All need a better detector, or a tracker and Phase 3 re-tuned together on more data.
+
 ## Results (full tables in [`PHASE_7_METRICS.md`](PHASE_7_METRICS.md))
 **End to end** (development: 14 scored clips, including the 3 clips moved from held-out; held-out: the 6 fresh
 clips and the 2 normal-traffic clips):

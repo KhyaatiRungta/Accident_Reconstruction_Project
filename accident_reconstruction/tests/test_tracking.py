@@ -139,7 +139,9 @@ def test_run_phase2_end_to_end_on_synthetic(sample_clip, tmp_path):
     for f in ("detections.json", "tracks.csv", "trajectories.csv", "tracking_video.mp4", "detection_video.mp4",
               "phase2/report.html", "phase2/trajectory_plot.jpg", "phase2/contact_sheet.jpg"):
         assert (out / f).exists(), f
-    assert set(s["tracker_comparison"]) == {"bytetrack.yaml", "botsort.yaml"}
+    from accrecon.config import load_config as _lc
+    tc = _lc().tracking
+    assert set(s["tracker_comparison"]) == {tc["tracker"], *tc["compare_trackers"]}
     assert len(json.loads((out / "detections.json").read_text())) == n
     assert read_mask_log(out / "mask_log.csv") == []           # no plates -> nothing propagated
 

@@ -173,7 +173,7 @@ def score(variant: str) -> dict:
                 trk[r["frame_id"]].append((r["track_id"], tuple(r["bbox_xyxy"])))
         res["detrac"][clip] = {"detection": detection_scores(gt, det), "tracking": tracking_scores(gt, trk)}
     hits_d = hits_t = n = 0
-    conts = []
+    conts, conts45 = [], []
     for clip, boxes in boxed_labels().items():
         if not (d / clip / "tracks.json").exists():
             continue
@@ -191,6 +191,11 @@ def score(variant: str) -> dict:
             cont = (sum(any(r["track_id"] == tid for r in trk.get(f, [])) for f in range(pb["frame"] - 15,
                                                                                      pb["frame"] + 16)) / 31
                     if tid else 0.0)
+            # identity over a longer span (+-45 frames, about 1.5 s around an impact): same track ID kept?
+            cont45 = (sum(any(r["track_id"] == tid for r in trk.get(f, [])) for f in range(pb["frame"] - 45,
+                                                                                       pb["frame"] + 46)) / 91
+                      if tid else 0.0)
+            conts45.append(cont45)
             rows.append({"role": pb["role"][:40], "det_iou": round(bd, 2), "track": tid,
                          "track_iou": round(bt[0], 2), "continuity": round(cont, 2)})
             conts.append(cont)
@@ -199,7 +204,8 @@ def score(variant: str) -> dict:
             hits_t += bt[0] >= 0.3
         res["coverage"][clip] = rows
     res["coverage_summary"] = {"boxes": n, "detected": hits_d, "tracked": hits_t,
-                               "continuity": round(sum(conts) / max(len(conts), 1), 2)}
+                               "continuity": round(sum(conts) / max(len(conts), 1), 2),
+                               "continuity45": round(sum(conts45) / max(len(conts45), 1), 2)}
     secs = [json.loads((d / c / "run.json").read_text()) for c in [p.name for p in d.iterdir() if (p / "run.json").exists()]]
     res["seconds_per_frame"] = round(sum(s["seconds"] for s in secs) / max(sum(s["frames"] for s in secs), 1), 4)
     (d / "scores.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
@@ -213,10 +219,10 @@ def summary_line(r: dict) -> str:
         det, trk = v["detection"], v["tracking"]
         small = next((x for k, x in det["recall_by_height"].items() if k.startswith("small")), "-")
         parts.append(f"{clip[-5:]}: R {det['recall']:.2f} P {det['precision']:.2f} small {small.split('=')[-1].strip()} "
-                     f"IDF1 {trk['idf1']:.2f}")
+                     f"IDF1 {trk['idf1']:.2f} IDSW {trk['id_switches']}")
     c = r["coverage_summary"]
     parts.append(f"coverage det {c['detected']}/{c['boxes']} trk {c['tracked']}/{c['boxes']}"
-                 f" cont {c.get('continuity', '-')}")
+                 f" cont {c.get('continuity', '-')} cont45 {c.get('continuity45', '-')}")
     parts.append(f"{r['seconds_per_frame']} s/frame")
     return " | ".join(parts)
 

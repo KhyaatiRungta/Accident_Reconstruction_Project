@@ -32,7 +32,8 @@ def make_tracker(name: str):
     from ultralytics.utils import YAML, IterableSimpleNamespace
     from ultralytics.utils.checks import check_yaml
 
-    args = IterableSimpleNamespace(**YAML.load(check_yaml(name)))
+    local = Path(__file__).resolve().parents[2] / "configs" / name      # project tracker files first (configs/)
+    args = IterableSimpleNamespace(**YAML.load(str(local) if local.exists() else check_yaml(name)))
     args.device = "cpu"
     return {"bytetrack": BYTETracker, "botsort": BOTSORT}[args.tracker_type](args=args)
 

@@ -269,6 +269,9 @@ def contact_signals(kin: dict[str, dict], s: dict, frame_size: tuple[int, int] =
     dts = [float(np.median(np.diff(k["t"]))) for k in kin.values() if len(k["t"]) > 1]
     fps = 1.0 / float(np.median(dts)) if dts else 25.0
     min_age_frames = float(rules.get("vehicle_vehicle", {}).get("min_partner_age_seconds", 0.5)) * fps
+    yo = rules.get("vehicle_vehicle", {}).get("young_partner_max_overlap")      # None = off (earlier behaviour)
+    young_max_overlap = None if yo is None else float(yo)
+    young_min_life = float(rules.get("vehicle_vehicle", {}).get("young_partner_min_life_seconds", 1.0))
     born, born_at_edge = {}, {}
     for tid, k in kin.items():
         f0, b0, cur, seen = int(k["f"][0]), k["box"][0], tid, {tid}
@@ -325,13 +328,28 @@ def contact_signals(kin: dict[str, dict], s: dict, frame_size: tuple[int, int] =
                 now.add((a, b))
                 if state.get((a, b)):
                     continue
+                # a young track that is a real road user detected late (not a fragment): born mostly OUTSIDE the
+                # other box and still tracked >= young_min_life later (fragments of one vehicle die quickly)
+                def late_detected(q, other):
+                    if young_max_overlap is None:
+                        return False
+                    kq, ko = kin[q], kin[other]
+                    if (kq["t"][-1] - kq["t"][0]) < young_min_life:
+                        return False
+                    j = int(np.searchsorted(ko["f"], kq["f"][0]))
+                    if j >= len(ko["f"]) or abs(int(ko["f"][j]) - int(kq["f"][0])) > 2:
+                        return True                       # the other was not there at birth: not its fragment
+                    qb, ob = kq["box"][0], ko["box"][j]
+                    ov = max(0.0, min(qb[2], ob[2]) - max(qb[0], ob[0])) * max(0.0, min(qb[3], ob[3]) - max(qb[1], ob[1]))
+                    return ov <= young_max_overlap * max((qb[2] - qb[0]) * (qb[3] - qb[1]), 1.0)
                 # episode starts here: reject fresh detections inside the other box and static pairs
-                if any(f - born[q] < 3 and not born_at_edge[q] for q in (a, b)):
+                if any(f - born[q] < 3 and not born_at_edge[q] and not late_detected(q, b if q == a else a)
+                       for q in (a, b)):
                     continue
                 # vehicle-vehicle: both must be established road users (seen >= min_age before, or entering at
                 # the border); a box appearing next to a vehicle just before 'contact' is a fragment of it
-                if pair_vv and any(
-                        f - born[q] < min_age_frames and not born_at_edge[q] for q in (a, b)):
+                if pair_vv and any(f - born[q] < min_age_frames and not born_at_edge[q]
+                                   and not late_detected(q, b if q == a else a) for q in (a, b)):
                     continue
                 if max(ka["speed"][ia], kb["speed"][ib]) < vmin:
                     continue

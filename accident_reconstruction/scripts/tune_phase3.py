@@ -33,7 +33,7 @@ from accrecon.config import PipelineConfig, load_config  # noqa: E402
 from accrecon.manifest import load_manifest  # noqa: E402
 from accrecon.schemas import CandidateStatus, CollisionAnalysis  # noqa: E402
 
-OUT = ROOT / "outputs" / "_tune_phase3"
+OUT = ROOT / "outputs" / os.environ.get("TUNE_OUT", "_tune_phase3")
 SEARCH = [ROOT / "data" / "raw", ROOT / "tests" / "fixtures"]
 # incident.<path>: values tried (the first is the current configuration)
 GRID = {
@@ -48,6 +48,10 @@ GRID = {
     "kinematics.min_moving_speed_hps": [0.6, 0.4],
     "rules.single_vehicle.min_own_evidence": [3, 2],
 }
+
+
+if os.environ.get("TUNE_GRID"):                    # a JSON file {path: [values]} replaces the grid (first = current)
+    GRID = json.loads(Path(os.environ["TUNE_GRID"]).read_text(encoding="utf-8"))
 
 
 def variants() -> list[dict]:
