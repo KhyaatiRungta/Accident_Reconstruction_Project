@@ -125,7 +125,14 @@ technical background.
 * **Evidence IDs:** taken from the cited statements, never from the model.
 * **Cache:** answers are cached by an input hash (`phase6/ai_summary.json`) and re-checked on every render.
 * **Key:** read from `OPENROUTER_API_KEY` (environment or the git-ignored `.env`).
-* **Status:** not yet run with a key.
+* **Status:** run on 4 clips (2026-12-07, `anthropic/claude-sonnet-5.5`, about $0.04 in total).
+* **Results:**
+  * cadp_000198, cadp_000339 and LAPD were each accepted with 4–6 cited sentences that keep the hedging ("appears", "may", "needs manual review").
+  * The no-incident clip UA-DETRAC 39501 is not sent: there is nothing verified to summarise.
+* **Fixes from the first run:**
+  * Requests now cap `max_tokens` at 800. Without a cap OpenRouter reserves the model maximum, which a free-tier balance cannot cover (HTTP 402).
+  * Network and credit errors are reported with their HTTP status and are no longer cached, so the next run retries.
+  * A summary must have at least 3 sentences when 3 or more items can be cited. The first draft for cadp_000198 covered only the incident; the retry covered all four items.
 
 **Checker** (`scripts/check_phase6.py`), two new checks:
 * `plain_language_cites_only_reported_items`: every sentence cites reported items only, quotes only their verbatim text and carries exactly their evidence IDs; the AI summary is re-validated.

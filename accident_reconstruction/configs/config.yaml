@@ -223,4 +223,5 @@ report:
       model: anthropic/claude-sonnet-5.5   # any OpenRouter model id
       api_key_env: OPENROUTER_API_KEY      # the key is read from this environment variable, never stored in a file
       timeout_seconds: 60
+      max_tokens: 800              # a summary needs < 1000; without a cap OpenRouter reserves the model maximum
       max_attempts: 2              # one retry with the failed checks listed

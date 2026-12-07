@@ -35,7 +35,8 @@ def test_report_with_plain_section_passes_the_checker(clip):
 
 GOOD = {"sentences": [{"text": "A car (V1) appears to have hit a pedestrian (P1) between 0.8 and 1.4 seconds.",
                        "cites": ["C01"]},
-                      {"text": "The car seems to have slowed down just before; this is not a cause.", "cites": ["F01"]}]}
+                      {"text": "The car seems to have slowed down just before; this is not a cause.", "cites": ["F01"]},
+                      {"text": "Whether the pedestrian is lying on the road afterwards is not shown.", "cites": ["C03"]}]}
 
 
 @pytest.mark.parametrize("bad, why", [
@@ -51,7 +52,7 @@ GOOD = {"sentences": [{"text": "A car (V1) appears to have hit a pedestrian (P1)
 def test_validator_rejects_unsafe_sentences(clip, bad, why):
     rep = build_final_report(clip)
     ok, problems = llm_summary.validate(GOOD["sentences"], rep)
-    assert len(ok) == 2 and not problems
+    assert len(ok) == 3 and not problems
     ok, problems = llm_summary.validate(GOOD["sentences"] + [bad], rep)
     assert ok == [] and why in " ".join(problems)
 
@@ -62,7 +63,7 @@ def test_ai_summary_used_only_after_checks_with_retry_and_cache(clip, monkeypatc
     rep = build_final_report(clip)
     calls = []
 
-    def fake(model, messages, key, timeout):
+    def fake(model, messages, key, timeout, max_tokens=800):
         calls.append(messages)
         assert "clip_x" not in json.dumps(messages) and "CAM1" not in json.dumps(messages)   # no metadata sent
         return json.dumps({"sentences": [{"text": "It was 80 km/h.", "cites": ["C01"]}]}) if len(calls) == 1 \
@@ -70,7 +71,7 @@ def test_ai_summary_used_only_after_checks_with_retry_and_cache(clip, monkeypatc
     opts = {"enabled": True, "model": "test/model", "max_attempts": 2}
     sents, source, note = llm_summary.ai_summary(rep, clip, opts, log=lambda m: None, caller=fake)
     assert len(calls) == 2 and "failed these checks" in calls[1][-1]["content"]
-    assert len(sents) == 2 and sents[0].evidence_ids == ["E001", "E002"] and "test/model" in source and note is None
+    assert len(sents) == 3 and sents[0].evidence_ids == ["E001", "E002"] and "test/model" in source and note is None
     sents2, _, _ = llm_summary.ai_summary(rep, clip, opts, log=lambda m: None,
                                           caller=lambda *a: pytest.fail("cached: no second call"))
     assert [s.text for s in sents2] == [s.text for s in sents]
@@ -87,3 +88,14 @@ def test_ai_summary_falls_back_when_always_rejected_or_no_key(clip, monkeypatch)
     bad = lambda *a: json.dumps({"sentences": [{"text": "Someone is to blame.", "cites": ["C01"]}]})
     sents, _, note = llm_summary.ai_summary(rep, clip, {"enabled": True, "model": "m2"}, log=lambda m: None, caller=bad)
     assert sents == [] and "rejected" in note
+
+
+def test_thin_summary_is_rejected_and_empty_clip_is_not_sent(clip, monkeypatch):
+    rep = build_final_report(clip)
+    ok, problems = llm_summary.validate(GOOD["sentences"][:1], rep)
+    assert ok == [] and "covering every moment" in problems[0]
+    monkeypatch.delenv("ACCRECON_DISABLE_AI_SUMMARY")
+    empty = rep.model_copy(update={"windows": [], "windows_not_established": []})
+    sents, _, note = llm_summary.ai_summary(empty, clip, {"enabled": True}, log=lambda m: None,
+                                            caller=lambda *a: pytest.fail("nothing to summarise: no call"))
+    assert sents == [] and "no verified statements" in note

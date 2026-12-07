@@ -89,8 +89,9 @@ def _index(rep: FinalReport):
 def validate(sentences: list, rep: FinalReport) -> tuple[list[PlainSentence], list[str]]:
     claims, factors, window_of = _index(rep)
     problems, out = [], []
-    if not isinstance(sentences, list) or not 1 <= len(sentences) <= 8:
-        return [], ["give between 1 and 8 sentences"]
+    need = min(3, len(claims) + len(factors))       # thin answers are rejected when there is more to report
+    if not isinstance(sentences, list) or not max(1, need) <= len(sentences) <= 8:
+        return [], [f"give between {max(1, need)} and 8 sentences, covering every moment, statement and factor"]
     for i, s in enumerate(sentences, 1):
         text = str((s or {}).get("text", "")).strip()
         cites = [str(x).strip() for x in (s or {}).get("cites", []) if str(x).strip()]
@@ -151,8 +152,8 @@ def api_key(name: str = "OPENROUTER_API_KEY") -> str:
     return ""
 
 
-def _call(model: str, messages: list, key: str, timeout: float) -> str:
-    body = json.dumps({"model": model, "messages": messages, "temperature": 0,
+def _call(model: str, messages: list, key: str, timeout: float, max_tokens: int = 800) -> str:
+    body = json.dumps({"model": model, "messages": messages, "temperature": 0, "max_tokens": max_tokens,
                        "response_format": {"type": "json_object"}}).encode()
     req = urllib.request.Request(URL, data=body, headers={"Authorization": f"Bearer {key}",
                                                           "Content-Type": "application/json",
@@ -171,6 +172,8 @@ def ai_summary(rep: FinalReport, out: Path, opts: dict, log=print, caller=_call
     """Returns (sentences, source, note). Empty sentences + a note when not used."""
     if not opts.get("enabled", False) or os.environ.get("ACCRECON_DISABLE_AI_SUMMARY"):
         return [], None, "AI summary disabled in the configuration."
+    if not (rep.windows or rep.windows_not_established):        # nothing verified to summarise: no call, no cost
+        return [], None, "No AI summary: there are no verified statements in this clip to summarise."
     key = api_key(opts.get("api_key_env", "OPENROUTER_API_KEY"))
     model = opts.get("model", "anthropic/claude-sonnet-5.5")
     payload = facts(rep)
@@ -187,15 +190,19 @@ def ai_summary(rep: FinalReport, out: Path, opts: dict, log=print, caller=_call
         return [], None, "AI summary not generated: no OpenRouter key (set OPENROUTER_API_KEY in .env or the environment)."
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
     attempts, problems, raw = int(opts.get("max_attempts", 2)), [], ""
+    failed_request = False
     sents = []
     for a in range(attempts):
         try:
-            raw = caller(model, messages, key, float(opts.get("timeout_seconds", 60)))
+            raw = caller(model, messages, key, float(opts.get("timeout_seconds", 60)),
+                         int(opts.get("max_tokens", 800)))
             sents, problems = validate(_parse(raw), rep)
         except Exception as e:                                   # network, HTTP or JSON error: fall back
-            problems = [f"request failed: {type(e).__name__}"]
+            code = getattr(e, "code", None)                     # HTTP status (402 = no credit, 401 = bad key)
+            problems = [f"request failed: {type(e).__name__}" + (f" {code}" if code else "")]
+            failed_request = True
             sents = []
-        if sents:
+        if sents or failed_request:                             # a failed request is not retried with a rewrite
             break
         messages += [{"role": "assistant", "content": raw or ""},
                      {"role": "user", "content": "Your answer failed these checks: " + " | ".join(problems)
@@ -203,6 +210,9 @@ def ai_summary(rep: FinalReport, out: Path, opts: dict, log=print, caller=_call
     source = (f"AI-drafted by {model} via OpenRouter (prompt {PROMPT_VERSION}); every sentence passed automatic "
               f"checks against the verified statements it cites") if sents else None
     note = None if sents else "AI summary rejected by the checks (" + "; ".join(problems)[:300] + ")."
+    if failed_request and not sents:                            # network / credit errors are NOT cached: next run retries
+        log(f"[{out.name}] AI summary: {note}")
+        return [], None, note
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"input_sha256": h, "model": model, "prompt_version": PROMPT_VERSION,
                                  "sentences": [{"text": s.text, "cites": s.claim_ids + s.factor_ids} for s in sents]
